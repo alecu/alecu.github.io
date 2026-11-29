@@ -1,0 +1,53 @@
+import {Renderer} from './renderer.js';
+class Peer{
+  constructor(url,onEvent){this.worker=new Worker(url);this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(Error(data.error));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();onEvent({type:'error',error:e.message||'An emulator worker could not load.'});};}
+  request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
+  send(type,data={}){this.worker.postMessage({type,...data});}
+  close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
+}
+export class Engine{
+  constructor(canvas,{status,frame,error}){this.canvas=canvas;this.status=status;this.onframe=frame;this.onerror=error;this.frames=0;this.running=false;this.lastScene=null;this.lastNative=null;this.capture=new URLSearchParams(location.search).has('debug');this.jobs=[];this.jobBytes=0;}
+  async start(disk,rom){
+    this.renderer=new Renderer(this.canvas);this.running=true;
+    this.cpu=new Peer('cpu-worker.js',data=>this.event(data));this.hle=new Peer('hle-worker.js',data=>this.event(data));
+    this.status('Loading the Amiga and graphics processors…');
+    await Promise.all([this.cpu.request('init'),this.hle.request('init')]);
+    this.status('Reading your disk image on this device…');
+    const hdf=await disk.arrayBuffer(),romBytes=await rom.arrayBuffer();
+    if(romBytes.byteLength!==524288)throw Error('Choose the 512 KiB A3000 Kickstart 2.04 ROM.');
+    const romHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',romBytes)),x=>x.toString(16).padStart(2,'0')).join('');
+    if(romHash!=='563f948af19c09daed1f06b8760221ff4b2789c1690cdcfbce2c941157af23d1')throw Error('This build needs the supported A3000 Kickstart 2.04 ROM.');
+    const zip=await this.hle.request('media',{hdf},[hdf]);
+    this.status('Starting the original Amiga game…');
+    this.bootWatch=setTimeout(()=>{if(this.running&&!this.frames){this.onerror(Error('The Amiga did not reach the game screen. Restart to try again.'));this.stop();}},180000);
+    await this.cpu.request('boot',{zip,rom:romBytes},[zip,romBytes]);
+  }
+  async event(data){
+    try{
+      if(data.type==='board'){
+        const begin=performance.now();
+        if(this.capture&&this.jobs.length<64&&this.jobBytes+data.bytes.byteLength<=32*1024*1024){this.jobs.push(data.bytes.slice(0));this.jobBytes+=data.bytes.byteLength;}
+        const result=await this.hle.request('board',{bytes:data.bytes},[data.bytes]);
+        const decoded=performance.now();
+        if(result.operation===2){
+          const counts=await this.renderer.draw(result.native);
+          this.canvas.dataset.scene=JSON.stringify({ordinal:result.ordinal,view:result.scene.view,packet:result.packet_sha256,objects:result.native.object_count,commands:result.native.command_count});
+          this.canvas.dataset.diagnostics=JSON.stringify({cpu:this.heartbeat,hleMs:decoded-begin,drawMs:performance.now()-decoded,frames:this.frames+1});
+          clearTimeout(this.bootWatch);this.frames++;this.lastScene=result.scene;this.lastNative=result.native;this.onframe({ordinal:result.ordinal,counts});
+        }
+        this.cpu.send('ack',{id:data.id,ready:result.ready});
+      }else if(data.type==='error'){this.errorDetails=data;throw Error(data.error);}
+      else if(data.type==='heartbeat'){this.heartbeat=data;this.canvas.dataset.heartbeat=JSON.stringify(data);}
+    }catch(error){this.onerror(error);this.stop();}
+  }
+  input(state){if(this.running)this.cpu?.send('input',{state});}
+  pause(paused){this.paused=paused;this.cpu?.send('pause',{paused});}
+  async diagnostics(){
+    const encode=buffer=>{const bytes=new Uint8Array(buffer),parts=[];for(let i=0;i<bytes.length;i+=32768)parts.push(String.fromCharCode(...bytes.subarray(i,i+32768)));return btoa(parts.join(''));};
+    return {scope:'Private original-game diagnostic; no ROM or disk image',frames:this.frames,cpu:await this.inspect(),
+      timing:JSON.parse(this.canvas.dataset.diagnostics??'null'),rig:JSON.parse(this.canvas.dataset.rig??'null'),
+      scene:this.lastScene,native:this.lastNative,jobs:this.jobs.map(encode),prefixOnly:true};
+  }
+  inspect(){return this.cpu?.request('inspect');}
+  stop(){clearTimeout(this.bootWatch);this.running=false;this.cpu?.close();this.hle?.close();}
+}
