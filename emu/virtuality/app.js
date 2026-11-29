@@ -1,8 +1,8 @@
-import {describeError} from './errors.js?v=20261129-touch1';
-import {Engine} from './engine.js?v=20261129-touch1';
-import {Controls} from './controls.js?v=20261129-touch1';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-touch1';
-import {readLocalFile} from './media-input.js?v=20261129-touch1';
+import {describeError} from './errors.js?v=20261129-touch2';
+import {Engine} from './engine.js?v=20261129-touch2';
+import {Controls} from './controls.js?v=20261129-touch2';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-touch2';
+import {readLocalFile} from './media-input.js?v=20261129-touch2';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,playing=false,loading=false,frameTimes=[],noticeTimer;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
@@ -13,7 +13,7 @@ const controls=new Controls(canvas,state=>engine?.input(state),()=>playing&&!eng
 $('touchMode').checked=controls.coarse;
 $('touchMode').addEventListener('change',e=>{controls.release();controls.coarse=e.target.checked;document.body.classList.toggle('touch',controls.coarse);fit();});
 window.virtualityApp={get engine(){return engine;},controls,get playing(){return playing;}};
-function error(problem){loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);const info=describeError(problem);status('Could not start: '+info.summary);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||info.details;update();console.error(problem);}
+function error(problem){const wasPlaying=playing;loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);const info=describeError(problem);status((wasPlaying?'Game stopped: ':'Could not start: ')+info.summary);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||info.details;update();console.error(problem);}
 $('disk').addEventListener('change',e=>{disk=e.target.files[0];update();});$('rom').addEventListener('change',e=>{rom=e.target.files[0];update();});
 $('start').addEventListener('click',async()=>{
   if(!disk||!rom||loading)return;

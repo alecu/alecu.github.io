@@ -1,7 +1,7 @@
-import {workerError,stageError} from './errors.js?v=20261129-touch1';
+import {workerError,stageError} from './errors.js?v=20261129-touch2';
 import {Renderer} from './renderer.js';
 class Peer{
-  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-touch1');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
+  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-touch2');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
   request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
   send(type,data={}){this.worker.postMessage({type,...data});}
   close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
@@ -47,7 +47,7 @@ export class Engine{
         this.cpu.send('ack',{id:data.id,ready:result.ready});
       }else if(data.type==='error'){this.errorDetails=data;throw workerError(data);}
       else if(data.type==='heartbeat'){this.heartbeat=data;this.canvas.dataset.heartbeat=JSON.stringify(data);}
-    }catch(error){if(!this.running)return;this.onerror(error);this.stop();}
+    }catch(error){if(!this.running)return;this.onerror(stageError(error,data.type==='board'?'Drawing a graphics frame':'Running the Amiga'));this.stop();}
   }
   input(state){if(this.running)this.cpu?.send('input',{state});}
   pause(paused){this.paused=paused;this.cpu?.send('pause',{paused});}
