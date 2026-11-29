@@ -3,7 +3,7 @@
 // the useful Python exception and traceback.
 export function describeError(error,stage='') {
   const message=typeof error==='string'?error:String(error?.message||error||'Unknown error');
-  const type=typeof error?.type==='string'?error.type:'';
+  const type=typeof error?.type==='string'?error.type:typeof error?.name==='string'?error.name:'';
   const stack=typeof error?.stack==='string'?error.stack:'';
   const lines=message.trim().split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
   const exception=[...lines].reverse().find(line=>/^(?:[\w.]*Error|[\w.]*Exception|SystemExit|KeyboardInterrupt)(?::|$)/.test(line));
@@ -18,4 +18,8 @@ export function workerError(data){
   const error=new Error(info?.summary||data.error||'An emulator worker failed.');
   error.details=info?.details||data.error;
   return error;
+}
+export function stageError(error,stage){
+  if(error?.details)return error;
+  return workerError({errorInfo:describeError(error,stage)});
 }

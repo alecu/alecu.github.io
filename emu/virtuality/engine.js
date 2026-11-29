@@ -1,30 +1,37 @@
-import {workerError} from './errors.js?v=20261129-cpu1';
+import {workerError,stageError} from './errors.js?v=20261129-touch1';
 import {Renderer} from './renderer.js';
 class Peer{
-  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-cpu1');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();onEvent({type:'error',error:e.message||'An emulator worker could not load.'});};}
+  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-touch1');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
   request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
   send(type,data={}){this.worker.postMessage({type,...data});}
   close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
 }
 export class Engine{
   constructor(canvas,{status,frame,error}){this.canvas=canvas;this.status=status;this.onframe=frame;this.onerror=error;this.frames=0;this.running=false;this.lastScene=null;this.lastNative=null;this.capture=new URLSearchParams(location.search).has('debug');this.jobs=[];this.jobBytes=0;}
-  async start(disk,rom){
-    this.renderer=new Renderer(this.canvas);this.running=true;
-    this.cpu=new Peer('cpu-worker.js',data=>this.event(data));this.hle=new Peer('hle-worker.js',data=>this.event(data));
-    this.status('Loading the Amiga and graphics processors…');
-    const [,graphics]=await Promise.all([this.cpu.request('init'),this.hle.request('init')]);
-    this.canvas.dataset.graphicsBackend=graphics.backend;
-    this.status('Reading your disk image on this device…');
-    const hdf=await disk.arrayBuffer(),romBytes=await rom.arrayBuffer();
-    if(romBytes.byteLength!==524288)throw Error('Choose the 512 KiB A3000 Kickstart 2.04 ROM.');
-    const romHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',romBytes)),x=>x.toString(16).padStart(2,'0')).join('');
-    if(romHash!=='563f948af19c09daed1f06b8760221ff4b2789c1690cdcfbce2c941157af23d1')throw Error('This build needs the supported A3000 Kickstart 2.04 ROM.');
-    const zip=await this.hle.request('media',{hdf},[hdf]);
-    this.status('Starting the original Amiga game…');
-    this.bootWatch=setTimeout(()=>{if(this.running&&!this.frames){this.onerror(Error('The Amiga did not reach the game screen. Restart to try again.'));this.stop();}},180000);
-    await this.cpu.request('boot',{zip,rom:romBytes},[zip,romBytes]);
+  setStage(text){this.stage=text;this.status(text);}
+  async start(hdf,romBytes){
+    this.running=true;
+    try{
+      this.setStage('Checking your Kickstart ROM…');
+      if(romBytes.byteLength!==524288)throw Error('Choose the 512 KiB A3000 Kickstart 2.04 ROM.');
+      const romHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',romBytes)),x=>x.toString(16).padStart(2,'0')).join('');
+      if(romHash!=='563f948af19c09daed1f06b8760221ff4b2789c1690cdcfbce2c941157af23d1')throw Error('This build needs the supported A3000 Kickstart 2.04 ROM.');
+      this.setStage('Loading the graphics processor…');
+      this.hle=new Peer('hle-worker.js',data=>this.event(data));
+      const graphics=await this.hle.request('init');this.canvas.dataset.graphicsBackend=graphics.backend;
+      this.setStage('Extracting your game disk on this device…');
+      const zip=await this.hle.request('media',{hdf},[hdf]);
+      // Finish file reading/extraction before allocating the 128 MiB Amiga heap.
+      this.setStage('Loading the Amiga processor…');
+      this.cpu=new Peer('cpu-worker.js',data=>this.event(data));await this.cpu.request('init');
+      this.setStage('Preparing the game display…');this.renderer=new Renderer(this.canvas);
+      this.setStage('Starting the original Amiga game…');
+      this.bootWatch=setTimeout(()=>{if(this.running&&!this.frames){this.onerror(Error('The Amiga did not reach the game screen. Restart to try again.'));this.stop();}},180000);
+      await this.cpu.request('boot',{zip,rom:romBytes},[zip,romBytes]);
+    }catch(error){throw stageError(error,this.stage);}
   }
   async event(data){
+    if(!this.running)return;
     try{
       if(data.type==='board'){
         const begin=performance.now();
@@ -40,7 +47,7 @@ export class Engine{
         this.cpu.send('ack',{id:data.id,ready:result.ready});
       }else if(data.type==='error'){this.errorDetails=data;throw workerError(data);}
       else if(data.type==='heartbeat'){this.heartbeat=data;this.canvas.dataset.heartbeat=JSON.stringify(data);}
-    }catch(error){this.onerror(error);this.stop();}
+    }catch(error){if(!this.running)return;this.onerror(error);this.stop();}
   }
   input(state){if(this.running)this.cpu?.send('input',{state});}
   pause(paused){this.paused=paused;this.cpu?.send('pause',{paused});}

@@ -2,9 +2,10 @@
 let M, tracker, latch, timer, paused=true, failed=false, frame=0, completed=0;
 let input={poses:[[0,0,0,0,0,0],[0,0,0,-180,0,0]],bits:0}, applied=0;
 const log=[];let tickTotal=0;
-const version=new URL(self.location.href).searchParams.get('v')||'20261129-cpu1';
+const version=new URL(self.location.href).searchParams.get('v')||'20261129-touch1';
+const errorsReady=import('./errors.js?v=20261129-touch1');
 function message(type,data={}){self.postMessage({type,...data});}
-function fail(error){failed=true;clearTimeout(timer);message('error',{error:String(error?.stack??error),log});}
+async function fail(error){failed=true;clearTimeout(timer);const {describeError}=await errorsReady;const errorInfo=describeError(error,'Running the Amiga');message('error',{error:errorInfo.summary,errorInfo,log});}
 function trace(line){line=String(line);log.push(line);if(log.length>100)log.shift();if(/Virtuality browser|FAILED|Illegal instruction/.test(line))message('log',{line});}
 function entries(buffer){
   const data=new Uint8Array(buffer),view=new DataView(buffer),decoder=new TextDecoder();let offset=0,result=[];
@@ -47,6 +48,7 @@ function tick(){
   }catch(error){fail(error);}
 }
 self.onmessage=async({data})=>{
+  let stage=data.type==='init'?'Loading the Amiga processor':data.type==='boot'?'Starting the original Amiga game':'Running the Amiga';
   try{
     if(data.type==='init'){
       if(typeof WebAssembly.Tag!=='function')throw Error('This player needs a newer browser. Update Chrome, Firefox or Safari, then reload.');
@@ -73,5 +75,8 @@ self.onmessage=async({data})=>{
       const files={};for(const path of ['startup.log','nm.log']){try{files[path]=M.FS.readFile('/uae_system/dh0/'+path,{encoding:'utf8'});}catch{}}
       message('reply',{request:data.request,result:{files,frame,completed,log,memory:M?.HEAPU8.byteLength}});
     }
-  }catch(error){message('reply',{request:data.request,error:String(error)});fail(error);}
+  }catch(error){
+    if(data.request){failed=true;clearTimeout(timer);const {describeError}=await errorsReady;const errorInfo=describeError(error,stage);message('reply',{request:data.request,error:errorInfo.summary,errorInfo,log});}
+    else await fail(error);
+  }
 };

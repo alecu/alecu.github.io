@@ -7,7 +7,7 @@
   <meta name="description" content="Play original Virtuality Dactyl Nightmare in your browser with mouse or phone motion controls.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261129-cpu1">
+  <link rel="stylesheet" href="style.css?v=20261129-touch1">
   <title>Virtuality · Dactyl Nightmare</title>
 </head>
 <body>
@@ -34,10 +34,10 @@
       <p class="keys"><b>W</b> walk · <b>Space</b> fire · <b>Esc</b> release · <b>R</b> recenter</p>
       <button id="diagnostics" class="quiet" hidden>Save diagnostics</button><button id="forget" class="quiet">Forget saved files</button><a class="quiet" href="https://github.com/alecu/virtuality-emulator">Source &amp; project</a><a class="quiet" href="NOTICE.txt">Licenses</a>
     </section>
-    <div id="touchControls" aria-label="Touch game controls"><button id="walk" aria-pressed="false">Walk</button><button id="aimReset" aria-label="Recenter aim">Recenter</button><button id="fire">Fire</button></div>
+    <div id="touchControls" aria-label="Touch game controls"><button id="walk" aria-label="Hold to walk">Walk</button><button id="aimReset" aria-label="Recenter aim">Recenter</button><button id="fire">Fire</button></div>
     <div id="loading" hidden><div class="spinner" aria-hidden="true"></div><p id="loadingText" role="status">Starting…</p></div>
   </main>
   <footer><span id="state">MONO · ORIGINAL AMIGA GAME</span><span id="fps"></span><button id="pause" hidden>Pause</button></footer>
-  <script type="module" src="app.js?v=20261129-cpu1"></script>
+  <script type="module" src="app.js?v=20261129-touch1"></script>
 </body>
 </html>

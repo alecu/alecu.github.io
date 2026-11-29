@@ -14,7 +14,7 @@ export async function savedMedia() {
       const tx = db.transaction('files'), store = tx.objectStore('files');
       const disk = store.get('disk'), rom = store.get('rom');
       tx.oncomplete = () => resolve({disk: disk.result, rom: rom.result});
-      tx.onerror = () => reject(tx.error);
+      tx.onerror = tx.onabort = () => reject(tx.error||new DOMException('Browser storage was aborted.','AbortError'));
     });
   } finally { db.close(); }
 }
@@ -24,7 +24,7 @@ export async function saveMedia(disk, rom) {
     await new Promise((resolve, reject) => {
       const tx = db.transaction('files','readwrite'), store = tx.objectStore('files');
       store.put(disk,'disk'); store.put(rom,'rom');
-      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+      tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error||new DOMException('Browser storage was aborted.','AbortError'));
     });
   } finally { db.close(); }
 }

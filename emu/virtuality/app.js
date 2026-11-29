@@ -1,10 +1,11 @@
-import {describeError} from './errors.js?v=20261129-cpu1';
-import {Engine} from './engine.js?v=20261129-cpu1';
-import {Controls} from './controls.js';
-import {savedMedia,saveMedia,forgetMedia} from './store.js';
+import {describeError} from './errors.js?v=20261129-touch1';
+import {Engine} from './engine.js?v=20261129-touch1';
+import {Controls} from './controls.js?v=20261129-touch1';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-touch1';
+import {readLocalFile} from './media-input.js?v=20261129-touch1';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,playing=false,loading=false,frameTimes=[],noticeTimer;
-const status=text=>{$('status').textContent=text;$('loadingText').textContent=text;};
+const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
 const inform=text=>{$('hint').textContent=text;$('hint').hidden=false;clearTimeout(noticeTimer);if(playing)noticeTimer=setTimeout(()=>$('hint').hidden=true,5000);};
 function panel(show){$('setup').hidden=!show;$('menu').setAttribute('aria-expanded',String(show));}
 function update(){if(disk)$('diskName').textContent=disk.name??'Saved virtuality.hdf';if(rom)$('romName').textContent=rom.name??'Saved A3000 Kickstart';$('start').disabled=!disk||!rom||loading;$('start').textContent=playing?'Restart game':disk&&rom?'Enter Virtuality':'Load your files to play';}
@@ -18,12 +19,19 @@ $('start').addEventListener('click',async()=>{
   if(!disk||!rom||loading)return;
   controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];$('loading').hidden=false;update();
   try{
+    status('Reading your game hard disk on this device…');
+    const hdf=await readLocalFile(disk,'game hard disk',status);
+    status('Reading your Kickstart ROM on this device…');
+    const romBytes=await readLocalFile(rom,'Kickstart ROM',status);
+    // Own the bytes before saving: Android picker handles and stored Blob
+    // references must not be rewritten before they have been read.
+    disk=new File([hdf],disk.name||'virtuality.hdf');rom=new File([romBytes],rom.name||'kickstart.rom');
     if($('remember').checked){try{await saveMedia(disk,rom);}catch{status('Browser storage is unavailable; playing without saving files.');}}
     engine=new Engine(canvas,{status,error,frame:()=>{
-      if(!playing){playing=true;loading=false;status('Running from your local game files.');$('loading').hidden=true;panel(false);document.body.classList.add('playing');$('pause').hidden=false;update();fit();inform(controls.coarse?'Tap Walk to move; tap or hold Fire. Drag the view or enable motion aim.':'Click the game for mouse look. W walks; Space fires. Esc releases.');controls.changed();}
+      if(!playing){playing=true;loading=false;status('Running from your local game files.');$('loading').hidden=true;panel(false);document.body.classList.add('playing');$('pause').hidden=false;update();fit();inform(controls.coarse?'Hold Walk to move; tap or hold Fire. Drag the view or enable motion aim.':'Click the game for mouse look. W walks; Space fires. Esc releases.');controls.changed();}
       const now=performance.now();frameTimes.push(now);while(frameTimes[0]<now-2000)frameTimes.shift();if(frameTimes.length>2)$('fps').textContent=((frameTimes.length-1)*1000/(now-frameTimes[0])).toFixed(1)+' FPS';
     }});
-    await engine.start(disk,rom);
+    await engine.start(hdf,romBytes);
   }catch(problem){engine?.stop();error(problem);}
 });
 $('menu').addEventListener('click',()=>{panel($('setup').hidden);controls.release();document.exitPointerLock?.();});
