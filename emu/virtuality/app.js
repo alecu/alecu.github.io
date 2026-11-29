@@ -1,4 +1,4 @@
-import {Engine} from './engine.js';
+import {Engine} from './engine.js?v=20261129-errors';
 import {Controls} from './controls.js';
 import {savedMedia,saveMedia,forgetMedia} from './store.js';
 const $=id=>document.getElementById(id),canvas=$('game');
@@ -11,11 +11,11 @@ const controls=new Controls(canvas,state=>engine?.input(state),()=>playing&&!eng
 $('touchMode').checked=controls.coarse;
 $('touchMode').addEventListener('change',e=>{controls.release();controls.coarse=e.target.checked;document.body.classList.toggle('touch',controls.coarse);fit();});
 window.virtualityApp={get engine(){return engine;},controls,get playing(){return playing;}};
-function error(problem){loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);status('Could not start: '+problem.message.split('\n')[0]);update();console.error(problem);}
+function error(problem){loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);status('Could not start: '+problem.message.split('\n')[0]);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||problem.stack||String(problem);update();console.error(problem);}
 $('disk').addEventListener('change',e=>{disk=e.target.files[0];update();});$('rom').addEventListener('change',e=>{rom=e.target.files[0];update();});
 $('start').addEventListener('click',async()=>{
   if(!disk||!rom||loading)return;
-  controls.release();engine?.stop();loading=true;playing=false;frameTimes=[];$('loading').hidden=false;update();
+  controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];$('loading').hidden=false;update();
   try{
     if($('remember').checked){try{await saveMedia(disk,rom);}catch{status('Browser storage is unavailable; playing without saving files.');}}
     engine=new Engine(canvas,{status,error,frame:()=>{

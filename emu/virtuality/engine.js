@@ -1,6 +1,7 @@
+import {workerError} from './errors.js';
 import {Renderer} from './renderer.js';
 class Peer{
-  constructor(url,onEvent){this.worker=new Worker(url);this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(Error(data.error));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();onEvent({type:'error',error:e.message||'An emulator worker could not load.'});};}
+  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-errors');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();onEvent({type:'error',error:e.message||'An emulator worker could not load.'});};}
   request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
   send(type,data={}){this.worker.postMessage({type,...data});}
   close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
@@ -36,7 +37,7 @@ export class Engine{
           clearTimeout(this.bootWatch);this.frames++;this.lastScene=result.scene;this.lastNative=result.native;this.onframe({ordinal:result.ordinal,counts});
         }
         this.cpu.send('ack',{id:data.id,ready:result.ready});
-      }else if(data.type==='error'){this.errorDetails=data;throw Error(data.error);}
+      }else if(data.type==='error'){this.errorDetails=data;throw workerError(data);}
       else if(data.type==='heartbeat'){this.heartbeat=data;this.canvas.dataset.heartbeat=JSON.stringify(data);}
     }catch(error){this.onerror(error);this.stop();}
   }

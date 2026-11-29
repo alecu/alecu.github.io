@@ -7,7 +7,7 @@
   <meta name="description" content="Play original Virtuality Dactyl Nightmare in your browser with mouse or phone motion controls.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261129-errors">
   <title>Virtuality · Dactyl Nightmare</title>
 </head>
 <body>
@@ -26,6 +26,7 @@
       <label class="remember"><input id="remember" type="checkbox" checked> Remember my files in this browser</label>
       <button id="start" class="primary" disabled>Load your files to play</button>
       <p id="status" role="status" aria-live="polite">Ready when you are.</p>
+      <details id="errorDetails" hidden><summary>Error details</summary><pre id="errorText"></pre></details>
       <div class="options"><button id="motion">Enable motion aim</button><button id="recenter">Recenter aim</button><button id="credit">Credit / start</button></div>
       <label class="remember"><input id="touchMode" type="checkbox"> Show touch buttons</label>
       <label class="sensitivity">Mouse / touch sensitivity <input id="sensitivity" type="range" min="0.04" max="0.4" step="0.01" value="0.15"><output id="sensitivityValue">0.15</output></label>
@@ -37,6 +38,6 @@
     <div id="loading" hidden><div class="spinner" aria-hidden="true"></div><p id="loadingText" role="status">Starting…</p></div>
   </main>
   <footer><span id="state">MONO · ORIGINAL AMIGA GAME</span><span id="fps"></span><button id="pause" hidden>Pause</button></footer>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=20261129-errors"></script>
 </body>
 </html>
