@@ -2,8 +2,8 @@
 let M, tracker, latch, timer, paused=true, failed=false, frame=0, completed=0;
 let input={poses:[[0,0,0,0,0,0],[0,0,0,-180,0,0]],bits:0}, applied=0;
 const log=[];let tickTotal=0;
-const version=new URL(self.location.href).searchParams.get('v')||'20261129-touch2';
-const errorsReady=import('./errors.js?v=20261129-touch2');
+const version=new URL(self.location.href).searchParams.get('v')||'20261129-touch3';
+const errorsReady=import('./errors.js?v=20261129-touch3');
 function message(type,data={}){self.postMessage({type,...data});}
 async function fail(error){failed=true;clearTimeout(timer);const {describeError}=await errorsReady;const errorInfo=describeError(error,'Running the Amiga');message('error',{error:errorInfo.summary,errorInfo,log});}
 function trace(line){line=String(line);log.push(line);if(log.length>100)log.shift();if(/Virtuality browser|FAILED|Illegal instruction/.test(line))message('log',{line});}
@@ -52,7 +52,7 @@ self.onmessage=async({data})=>{
   try{
     if(data.type==='init'){
       if(typeof WebAssembly.Tag!=='function')throw Error('This player needs a newer browser. Update Chrome, Firefox or Safari, then reload.');
-      const [{Tracker},{PulseLatch}]=await Promise.all([import('./serial.js'),import('./input-latch.js')]);tracker=new Tracker();latch=new PulseLatch();latch.update(input.bits,completed,input.force);
+      const [{Tracker},{PulseLatch}]=await Promise.all([import('./serial.js'),import('./input-latch.js?v='+version)]);tracker=new Tracker();latch=new PulseLatch();latch.update(input.bits,completed,input.force);
       importScripts('core/puae.js?v='+version);
       M=await createPuaeModule({locateFile:name=>new URL('core/'+name+'?v='+version,self.location.href).href,print:(...parts)=>trace(parts.join(' ')),printErr:(...parts)=>trace(parts.join(' '))});
       message('reply',{request:data.request,result:true});

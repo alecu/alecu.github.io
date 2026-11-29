@@ -1,8 +1,8 @@
-import {describeError} from './errors.js?v=20261129-touch2';
-import {Engine} from './engine.js?v=20261129-touch2';
-import {Controls} from './controls.js?v=20261129-touch2';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-touch2';
-import {readLocalFile} from './media-input.js?v=20261129-touch2';
+import {describeError} from './errors.js?v=20261129-touch3';
+import {Engine} from './engine.js?v=20261129-touch3';
+import {Controls} from './controls.js?v=20261129-touch3';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-touch3';
+import {readLocalFile} from './media-input.js?v=20261129-touch3';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,playing=false,loading=false,frameTimes=[],noticeTimer;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
