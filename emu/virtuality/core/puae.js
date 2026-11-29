@@ -273,6 +273,17 @@ function postRun() {
   // definition for WebAssembly.RuntimeError claims it takes no arguments even
   // though it can.
   // TODO(https://github.com/google/closure-compiler/pull/3913): Remove if/when upstream closure gets fixed.
+  // See above, in the meantime, we resort to wasm code for trapping.
+  // In case abort() is called before the module is initialized, wasmExports
+  // and its exported '__trap' function is not available, in which case we throw
+  // a RuntimeError.
+  // We trap instead of throwing RuntimeError to prevent infinite-looping in
+  // Wasm EH code (because RuntimeError is considered as a foreign exception and
+  // caught by 'catch_all'), but in case throwing RuntimeError is fine because
+  // the module has not even been instantiated, even less running.
+  if (runtimeInitialized) {
+    ___trap();
+  }
   /** @suppress {checkTypes} */ var e = new WebAssembly.RuntimeError(what);
   readyPromiseReject?.(e);
   // Throw the error whether or not MODULARIZE is set because abort is used
@@ -416,10 +427,6 @@ var onPreRuns = [];
 var addOnPreRun = cb => onPreRuns.push(cb);
 
 var noExitRuntime = true;
-
-var stackRestore = val => __emscripten_stack_restore(val);
-
-var stackSave = () => _emscripten_stack_get_current();
 
 var UTF8Decoder = globalThis.TextDecoder && new TextDecoder;
 
@@ -3451,10 +3458,6 @@ var __emscripten_runtime_keepalive_clear = () => {
   runtimeKeepaliveCounter = 0;
 };
 
-var __emscripten_throw_longjmp = () => {
-  throw Infinity;
-};
-
 var isLeapYear = year => year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 
 var MONTH_DAYS_LEAP_CUMULATIVE = [ 0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335 ];
@@ -3913,6 +3916,10 @@ var stringToUTF8OnStack = str => {
   return ret;
 };
 
+var stackSave = () => _emscripten_stack_get_current();
+
+var stackRestore = val => __emscripten_stack_restore(val);
+
 /**
      * @param {string|null=} returnType
      * @param {Array=} argTypes
@@ -4058,7 +4065,7 @@ var ASM_CONSTS = {
 };
 
 // Imports from the Wasm binary.
-var _wasm_redraw_frame, _wasm_set_mouse_delta, _wasm_set_mouse_button, _wasm_key_event, _wasm_set_joypad, _wasm_boot, _wasm_tick, _wasm_get_frame_count, _wasm_get_audio_frames_total, _wasm_get_fb_width, _wasm_get_fb_height, _wasm_get_fb_data, _wasm_get_fb_rgba, _wasm_get_fb_pitch, _wasm_get_base_width, _wasm_get_base_height, _wasm_get_sound_buffer_address, _wasm_copy_into_sound_buffer, _wasm_set_sample_rate, _wasm_get_audio_accum_L, _wasm_get_audio_accum_R, _wasm_get_audio_accum_count, _wasm_reset_audio_accum, _wasm_is_paused, _wasm_read_regs, _wasm_get_reg_buf, _wasm_add_breakpoint, _wasm_remove_breakpoint, _wasm_resume, _wasm_pause, _wasm_set_reg, _wasm_reset, _wasm_eof, _wasm_eol, _wasm_add_temp_breakpoint, _wasm_remove_temp_breakpoint, _wasm_read_memory, _wasm_get_mem_buf, _wasm_write_memory, _wasm_write_memory_buf, _wasm_poke_memory, _wasm_peek_memory, _wasm_read_memory_map, _wasm_get_memory_map_buf, _wasm_read_display_regs, _wasm_get_display_regs_buf, _wasm_read_custom_regs_raw, _wasm_get_custom_regs_raw_buf, _wasm_read_aga_colors, _wasm_get_aga_colors_buf, _wasm_read_audio_regs, _wasm_get_audio_regs_buf, _wasm_disassemble, _wasm_get_disasm_buf, _wasm_enable_cpu_logging, _wasm_read_cpu_trace, _wasm_get_cpu_trace_buf, _wasm_step_instr, _wasm_step_line, _wasm_step_next, _wasm_step_out, _wasm_read_callstack, _wasm_get_callstack_buf, _wasm_read_cycle_count, _wasm_get_cycle_count_lo, _wasm_get_cycle_count_hi, _wasm_read_instr_count, _wasm_get_instr_count_lo, _wasm_get_instr_count_hi, _wasm_write_instr_count, _wasm_profile_get_frame_count, _wasm_profile_get_thumb_w, _wasm_profile_get_thumb_h, _wasm_profile_get_thumb_ptr, _wasm_profile_get_dma_count, _wasm_profile_get_dma_frame_bytes, _wasm_profile_get_evt_frame_bytes, _wasm_profile_get_dma_frame_ptr, _wasm_profile_get_evt_frame_ptr, _wasm_profile_get_copper_count, _wasm_profile_get_copper_frame_bytes, _wasm_profile_get_copper_frame_ptr, _wasm_profile_get_fullframe_w, _wasm_profile_get_fullframe_h, _wasm_profile_get_fullframe_ptr, _wasm_profile_get_dup_ptr, _wasm_profile_start, _free, _malloc, _wasm_dma_serialize_grid, _wasm_replay_instructions, _wasm_replay_instructions_video, _wasm_replay_scan, _wasm_replay_scan_frame, _wasm_replay_scan_video, _wasm_get_replay_scan_match_lo, _wasm_get_replay_scan_match_hi, _wasm_reset_debug_watches, _wasm_add_watchpoint, _wasm_remove_watchpoint, _wasm_read_watchpoints, _wasm_get_watchpoint_buf, _wasm_read_watchpoint_enabled_mask, _wasm_get_watchpoint_enabled_mask_lo, _wasm_get_watchpoint_enabled_mask_hi, _wasm_set_watchpoint_enabled_mask, _wasm_consume_watchbreak, _wasm_get_watchbreak_buf, _wasm_add_regwatch, _wasm_remove_regwatch, _wasm_get_regwatch_enabled_mask, _wasm_consume_regwatchbreak, _wasm_get_regwatchbreak_buf, _wasm_memprotect_set_enabled, _wasm_set_cycle_exact, _wasm_get_cycle_exact, _wasm_memprotect_start_tracking, _wasm_memprotect_seed_libraries, _wasm_memprotect_reset_ranges, _wasm_memprotect_add_range, _wasm_consume_memprotect_break, _wasm_get_memprotect_break_buf, _wasm_set_catchpoint, _wasm_remove_catchpoint, _wasm_consume_catchbreak, _wasm_get_catchbreak_buf, _wasm_get_chip_mem_size, _wasm_serialize_size, _wasm_serialize, _wasm_unserialize, _main, _vt_job_take, _vt_job_ptr, _vt_job_length, _vt_submissions, _vt_failed, _vt_ack, _vt_serial_rx_count, _vt_serial_rx, _vt_serial_tx_ptr, _vt_serial_tx_length, _vt_serial_tx_clear, _vt_serial_failed, _wasm_profile_emit_frame_marker, _wasm_profile_set_unwind, _wasm_profile_set_ranges, _wasm_profile_get_buf_ptr, _wasm_profile_get_buf_words, _wasm_profile_get_regs_buf_ptr, _wasm_profile_get_regs_buf_words, _wasm_profile_get_stats, _wasm_dma_get_grid_ptr, _wasm_dma_get_grid_size, _wasm_dma_get_events_ptr, _wasm_dma_get_events_size, _wasm_dma_get_cell_type, _wasm_dma_get_cell_addr, _wasm_dma_get_cell_data, _wasm_dma_get_cell_extra, _wasm_dma_get_cell_reg, _wasm_copper_tracking_enable, _wasm_copper_get_records_ptr, _wasm_copper_get_records_size, _wasm_regwrite_get_records_ptr, _wasm_regwrite_get_records_size, _wasm_dma_get_chip_ptr, _wasm_dma_get_chip_size, _wasm_dma_get_slow_ptr, _wasm_dma_get_slow_size, _wasm_dma_get_fast_ptr, _wasm_dma_get_fast_size, _wasm_dma_get_fast_addr, _wasm_dma_tracking_enable, _wasm_dma_overlay_enable, _wasm_dma_overlay_set_channel, _wasm_dma_overlay_set_opacity, _wasm_blit_tracking_enable, _wasm_blit_vis_update, _wasm_blit_set_decay, _wasm_blit_vis_debug, _wasm_set_bitplane_enabled, _wasm_set_sprite_enabled, _wasm_set_audio_channel_enabled, _wasm_set_blitter_enabled, _wasm_profile_baseline_valid, _wasm_profile_baseline_chip_ptr, _wasm_profile_baseline_chip_size, _wasm_profile_baseline_slow_ptr, _wasm_profile_baseline_slow_size, _wasm_profile_baseline_fast_ptr, _wasm_profile_baseline_fast_size, _wasm_profile_baseline_custom_ptr, _wasm_profile_baseline_aga_ptr, _wasm_end_next_frame_at_boundary, _wasm_serial_get_ptr, _wasm_serial_get_len, _wasm_serial_get_dropped, _wasm_serial_clear, __emscripten_timeout, _setThrew, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, memory, __indirect_function_table, wasmMemory, wasmTable;
+var _wasm_redraw_frame, _wasm_set_mouse_delta, _wasm_set_mouse_button, _wasm_key_event, _wasm_set_joypad, _wasm_boot, _wasm_tick, _wasm_get_frame_count, _wasm_get_audio_frames_total, _wasm_get_fb_width, _wasm_get_fb_height, _wasm_get_fb_data, _wasm_get_fb_rgba, _wasm_get_fb_pitch, _wasm_get_base_width, _wasm_get_base_height, _wasm_get_sound_buffer_address, _wasm_copy_into_sound_buffer, _wasm_set_sample_rate, _wasm_get_audio_accum_L, _wasm_get_audio_accum_R, _wasm_get_audio_accum_count, _wasm_reset_audio_accum, _wasm_is_paused, _wasm_read_regs, _wasm_get_reg_buf, _wasm_add_breakpoint, _wasm_remove_breakpoint, _wasm_resume, _wasm_pause, _wasm_set_reg, _wasm_reset, _wasm_eof, _wasm_eol, _wasm_add_temp_breakpoint, _wasm_remove_temp_breakpoint, _wasm_read_memory, _wasm_get_mem_buf, _wasm_write_memory, _wasm_write_memory_buf, _wasm_poke_memory, _wasm_peek_memory, _wasm_read_memory_map, _wasm_get_memory_map_buf, _wasm_read_display_regs, _wasm_get_display_regs_buf, _wasm_read_custom_regs_raw, _wasm_get_custom_regs_raw_buf, _wasm_read_aga_colors, _wasm_get_aga_colors_buf, _wasm_read_audio_regs, _wasm_get_audio_regs_buf, _wasm_disassemble, _wasm_get_disasm_buf, _wasm_enable_cpu_logging, _wasm_read_cpu_trace, _wasm_get_cpu_trace_buf, _wasm_step_instr, _wasm_step_line, _wasm_step_next, _wasm_step_out, _wasm_read_callstack, _wasm_get_callstack_buf, _wasm_read_cycle_count, _wasm_get_cycle_count_lo, _wasm_get_cycle_count_hi, _wasm_read_instr_count, _wasm_get_instr_count_lo, _wasm_get_instr_count_hi, _wasm_write_instr_count, _wasm_profile_get_frame_count, _wasm_profile_get_thumb_w, _wasm_profile_get_thumb_h, _wasm_profile_get_thumb_ptr, _wasm_profile_get_dma_count, _wasm_profile_get_dma_frame_bytes, _wasm_profile_get_evt_frame_bytes, _wasm_profile_get_dma_frame_ptr, _wasm_profile_get_evt_frame_ptr, _wasm_profile_get_copper_count, _wasm_profile_get_copper_frame_bytes, _wasm_profile_get_copper_frame_ptr, _wasm_profile_get_fullframe_w, _wasm_profile_get_fullframe_h, _wasm_profile_get_fullframe_ptr, _wasm_profile_get_dup_ptr, _wasm_profile_start, _free, _malloc, _wasm_dma_serialize_grid, _wasm_replay_instructions, _wasm_replay_instructions_video, _wasm_replay_scan, _wasm_replay_scan_frame, _wasm_replay_scan_video, _wasm_get_replay_scan_match_lo, _wasm_get_replay_scan_match_hi, _wasm_reset_debug_watches, _wasm_add_watchpoint, _wasm_remove_watchpoint, _wasm_read_watchpoints, _wasm_get_watchpoint_buf, _wasm_read_watchpoint_enabled_mask, _wasm_get_watchpoint_enabled_mask_lo, _wasm_get_watchpoint_enabled_mask_hi, _wasm_set_watchpoint_enabled_mask, _wasm_consume_watchbreak, _wasm_get_watchbreak_buf, _wasm_add_regwatch, _wasm_remove_regwatch, _wasm_get_regwatch_enabled_mask, _wasm_consume_regwatchbreak, _wasm_get_regwatchbreak_buf, _wasm_memprotect_set_enabled, _wasm_set_cycle_exact, _wasm_get_cycle_exact, _wasm_memprotect_start_tracking, _wasm_memprotect_seed_libraries, _wasm_memprotect_reset_ranges, _wasm_memprotect_add_range, _wasm_consume_memprotect_break, _wasm_get_memprotect_break_buf, _wasm_set_catchpoint, _wasm_remove_catchpoint, _wasm_consume_catchbreak, _wasm_get_catchbreak_buf, _wasm_get_chip_mem_size, _wasm_serialize_size, _wasm_serialize, _wasm_unserialize, _main, _vt_job_take, _vt_job_ptr, _vt_job_length, _vt_submissions, _vt_failed, _vt_ack, _vt_serial_rx_count, _vt_serial_rx, _vt_serial_tx_ptr, _vt_serial_tx_length, _vt_serial_tx_clear, _vt_serial_failed, _wasm_profile_emit_frame_marker, _wasm_profile_set_unwind, _wasm_profile_set_ranges, _wasm_profile_get_buf_ptr, _wasm_profile_get_buf_words, _wasm_profile_get_regs_buf_ptr, _wasm_profile_get_regs_buf_words, _wasm_profile_get_stats, _wasm_dma_get_grid_ptr, _wasm_dma_get_grid_size, _wasm_dma_get_events_ptr, _wasm_dma_get_events_size, _wasm_dma_get_cell_type, _wasm_dma_get_cell_addr, _wasm_dma_get_cell_data, _wasm_dma_get_cell_extra, _wasm_dma_get_cell_reg, _wasm_copper_tracking_enable, _wasm_copper_get_records_ptr, _wasm_copper_get_records_size, _wasm_regwrite_get_records_ptr, _wasm_regwrite_get_records_size, _wasm_dma_get_chip_ptr, _wasm_dma_get_chip_size, _wasm_dma_get_slow_ptr, _wasm_dma_get_slow_size, _wasm_dma_get_fast_ptr, _wasm_dma_get_fast_size, _wasm_dma_get_fast_addr, _wasm_dma_tracking_enable, _wasm_dma_overlay_enable, _wasm_dma_overlay_set_channel, _wasm_dma_overlay_set_opacity, _wasm_blit_tracking_enable, _wasm_blit_vis_update, _wasm_blit_set_decay, _wasm_blit_vis_debug, _wasm_set_bitplane_enabled, _wasm_set_sprite_enabled, _wasm_set_audio_channel_enabled, _wasm_set_blitter_enabled, _wasm_profile_baseline_valid, _wasm_profile_baseline_chip_ptr, _wasm_profile_baseline_chip_size, _wasm_profile_baseline_slow_ptr, _wasm_profile_baseline_slow_size, _wasm_profile_baseline_fast_ptr, _wasm_profile_baseline_fast_size, _wasm_profile_baseline_custom_ptr, _wasm_profile_baseline_aga_ptr, _wasm_end_next_frame_at_boundary, _wasm_serial_get_ptr, _wasm_serial_get_len, _wasm_serial_get_dropped, _wasm_serial_clear, __emscripten_timeout, ___trap, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, memory, __indirect_function_table, wasmMemory, wasmTable;
 
 function assignWasmExports(wasmExports) {
   _wasm_redraw_frame = Module["_wasm_redraw_frame"] = wasmExports["wasm_redraw_frame"];
@@ -4260,7 +4267,7 @@ function assignWasmExports(wasmExports) {
   _wasm_serial_get_dropped = Module["_wasm_serial_get_dropped"] = wasmExports["wasm_serial_get_dropped"];
   _wasm_serial_clear = Module["_wasm_serial_clear"] = wasmExports["wasm_serial_clear"];
   __emscripten_timeout = wasmExports["_emscripten_timeout"];
-  _setThrew = wasmExports["setThrew"];
+  ___trap = wasmExports["__trap"];
   __emscripten_stack_restore = wasmExports["_emscripten_stack_restore"];
   __emscripten_stack_alloc = wasmExports["_emscripten_stack_alloc"];
   _emscripten_stack_get_current = wasmExports["emscripten_stack_get_current"];
@@ -4290,7 +4297,6 @@ var wasmImports = {
   /** @export */ __syscall_unlinkat: ___syscall_unlinkat,
   /** @export */ _abort_js: __abort_js,
   /** @export */ _emscripten_runtime_keepalive_clear: __emscripten_runtime_keepalive_clear,
-  /** @export */ _emscripten_throw_longjmp: __emscripten_throw_longjmp,
   /** @export */ _localtime_js: __localtime_js,
   /** @export */ _mktime_js: __mktime_js,
   /** @export */ _setitimer_js: __setitimer_js,
@@ -4306,176 +4312,8 @@ var wasmImports = {
   /** @export */ fd_read: _fd_read,
   /** @export */ fd_seek: _fd_seek,
   /** @export */ fd_write: _fd_write,
-  /** @export */ invoke_i,
-  /** @export */ invoke_ii,
-  /** @export */ invoke_iii,
-  /** @export */ invoke_iiii,
-  /** @export */ invoke_iiiii,
-  /** @export */ invoke_iiiiii,
-  /** @export */ invoke_iiiiiii,
-  /** @export */ invoke_v,
-  /** @export */ invoke_vi,
-  /** @export */ invoke_vii,
-  /** @export */ invoke_viii,
-  /** @export */ invoke_viiii,
-  /** @export */ invoke_viiiii,
-  /** @export */ invoke_viiiiii,
   /** @export */ proc_exit: _proc_exit
 };
-
-function invoke_iiiii(index, a1, a2, a3, a4) {
-  var sp = stackSave();
-  try {
-    return getWasmTableEntry(index)(a1, a2, a3, a4);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_ii(index, a1) {
-  var sp = stackSave();
-  try {
-    return getWasmTableEntry(index)(a1);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_vii(index, a1, a2) {
-  var sp = stackSave();
-  try {
-    getWasmTableEntry(index)(a1, a2);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_iiii(index, a1, a2, a3) {
-  var sp = stackSave();
-  try {
-    return getWasmTableEntry(index)(a1, a2, a3);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_iiiiiii(index, a1, a2, a3, a4, a5, a6) {
-  var sp = stackSave();
-  try {
-    return getWasmTableEntry(index)(a1, a2, a3, a4, a5, a6);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_i(index) {
-  var sp = stackSave();
-  try {
-    return getWasmTableEntry(index)();
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_viiii(index, a1, a2, a3, a4) {
-  var sp = stackSave();
-  try {
-    getWasmTableEntry(index)(a1, a2, a3, a4);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_iiiiii(index, a1, a2, a3, a4, a5) {
-  var sp = stackSave();
-  try {
-    return getWasmTableEntry(index)(a1, a2, a3, a4, a5);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_viiiii(index, a1, a2, a3, a4, a5) {
-  var sp = stackSave();
-  try {
-    getWasmTableEntry(index)(a1, a2, a3, a4, a5);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_vi(index, a1) {
-  var sp = stackSave();
-  try {
-    getWasmTableEntry(index)(a1);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_iii(index, a1, a2) {
-  var sp = stackSave();
-  try {
-    return getWasmTableEntry(index)(a1, a2);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_v(index) {
-  var sp = stackSave();
-  try {
-    getWasmTableEntry(index)();
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_viii(index, a1, a2, a3) {
-  var sp = stackSave();
-  try {
-    getWasmTableEntry(index)(a1, a2, a3);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
-
-function invoke_viiiiii(index, a1, a2, a3, a4, a5, a6) {
-  var sp = stackSave();
-  try {
-    getWasmTableEntry(index)(a1, a2, a3, a4, a5, a6);
-  } catch (e) {
-    stackRestore(sp);
-    if (e !== e + 0) throw e;
-    _setThrew(1, 0);
-  }
-}
 
 // include: postamble.js
 // === Auto-generated postamble setup entry stuff ===

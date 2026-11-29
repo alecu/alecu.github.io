@@ -1,6 +1,7 @@
 // TypeScript graphics/media runtime. No Python interpreter or external CDN.
-const errorsReady=import('./errors.js?v=20261129-ts1');
+const errorsReady=import('./errors.js?v=20261129-cpu1');
 let board,modules;
+const version=new URL(self.location.href).searchParams.get('v')||'20261129-cpu1';
 // Native WebCrypto hashes yield; process requests in their original order.
 let queue=Promise.resolve();
 self.onmessage=({data})=>{queue=queue.then(()=>handle(data));};
@@ -9,7 +10,7 @@ async function handle(data){
   try{
     let result;
     if(data.type==='init'){
-      modules=await Promise.all([import('./graphics/board.js'),import('./graphics/media.js')]);
+      modules=await Promise.all([import('./graphics-'+version+'/board.js'),import('./graphics-'+version+'/media.js')]);
       board=new modules[0].Board();result={backend:'typescript'};
     }else if(data.type==='media'){
       stage='Reading your disk image';

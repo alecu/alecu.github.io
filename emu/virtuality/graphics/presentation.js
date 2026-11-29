@@ -1,4 +1,4 @@
-import { aperture, check, concat, hex, sha256, } from "./binary.js";
+import { aperture, check } from "./binary.js";
 import { f32, nearestInteger, signed16 } from "./numerics.js";
 const xy = (word) => [signed16(word), signed16(word >>> 16)];
 export function validateControls(c) {
@@ -72,14 +72,13 @@ export function frameMode(scene, source, constants) {
     };
 }
 export async function bitmapCommand(mode, memory, c) {
-    const raw = memory.read(mode.source_bits, mode.width * mode.height * 2);
+    const pixels = await memory.pixelIdentity(mode.source_bits, mode.width, mode.height, mode.width * 16);
     return {
         kind: "bitmap",
         source_bits: mode.source_bits,
         width: mode.width,
         height: mode.height,
-        source_physical_sha256: await sha256(raw),
-        source_physical_hex: hex(raw),
+        ...pixels,
         channel_weights: c.channel_weights,
         channel_maxima: c.channel_maxima,
         pixel_count: mode.width * mode.height,
@@ -93,7 +92,7 @@ export async function frontendCommands(scene, source, memory, constants) {
     async function rectangle(address, destination, extent, pitch, transparent, origin) {
         const width = extent & 65535, height = extent >>> 16;
         check(address >>> 24 === 0xfe && (address & 15) === 0 && width && height, "required HUD/overlay source is not a recovered rectangle");
-        const raw = concat(Array.from({ length: height }, (_, row) => memory.read(address + row * pitch, width * 2)));
+        const pixels = await memory.pixelIdentity(address, width, height, pitch);
         commands.push({
             kind: "bitmap",
             origin,
@@ -103,8 +102,7 @@ export async function frontendCommands(scene, source, memory, constants) {
             height,
             source_pitch_bits: pitch,
             transparent_zero: transparent,
-            source_physical_sha256: await sha256(raw),
-            source_physical_hex: hex(raw),
+            ...pixels,
             pixel_count: width * height,
             channel_weights: constants.channel_weights,
             channel_maxima: constants.channel_maxima,

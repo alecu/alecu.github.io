@@ -174,7 +174,13 @@ export class RegistryCache {
     catalog = null;
     ranges = [];
     fingerprint = null;
-    async get(memory) {
+    dependencies = null;
+    async get(memory, provenance = true) {
+        if (this.catalog &&
+            memory.blockTokens &&
+            this.dependencies?.every((d) => memory.blockTokens[d.index] === d.token)) {
+            return { ...this.catalog, ...(provenance ? await memory.hashes() : {}) };
+        }
         const current = concat(this.ranges.map(([a, n]) => memory.read(a, n)));
         if (!this.catalog ||
             !this.fingerprint ||
@@ -197,10 +203,11 @@ export class RegistryCache {
             }
             this.fingerprint = concat(this.ranges.map(([a, n]) => memory.read(a, n)));
         }
-        return { ...this.catalog, ...(await memory.hashes()) };
+        this.dependencies = memory.dependenciesFor(this.ranges);
+        return { ...this.catalog, ...(provenance ? await memory.hashes() : {}) };
     }
 }
-export async function decodePalette(memory) {
+export async function decodePalette(memory, provenance = true) {
     const raw = memory.read(0xfffa0000, 384 * 12), changesRaw = memory.read(0xfffa9000, 64);
     const entries = Array.from({ length: 384 }, (_, i) => {
         const words = [0, 1, 2].map((j) => hostU32(raw, i * 12 + j * 4));
@@ -221,17 +228,21 @@ export async function decodePalette(memory) {
             new_pen_index: next / 3,
         };
     });
-    const hashes = await memory.hashes();
+    const hashes = provenance ? await memory.hashes() : null;
     return {
         status: "uploaded-palette-decoded-material-selection-unresolved",
-        source_page_sha256: hashes.page_sha256.ff,
-        source_mask_sha256: hashes.mask_sha256.ff,
+        ...(hashes
+            ? {
+                source_page_sha256: hashes.page_sha256.ff,
+                source_mask_sha256: hashes.mask_sha256.ff,
+            }
+            : {}),
         palette_address_bits: 0xfffa0000,
         palette_bytes: raw.length,
-        palette_sha256: await sha256(raw),
+        ...(provenance ? { palette_sha256: await sha256(raw) } : {}),
         entries,
         pen_change_address_bits: 0xfffa9000,
-        pen_changes_sha256: await sha256(changesRaw),
+        ...(provenance ? { pen_changes_sha256: await sha256(changesRaw) } : {}),
         pen_changes: changes,
         component_ranges: [0, 1, 2].map((i) => ({
             min: Math.min(...entries.map((p) => p.components[i])),

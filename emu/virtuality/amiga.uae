@@ -16,6 +16,7 @@ z3mem_size=0
 scsi_a3000=false
 nr_floppies=0
 sound_output=none
+gfx_framerate=10
 serial_port=VIRTUALITY
 serial_on_demand=false
 serial_hardware_ctsrts=false

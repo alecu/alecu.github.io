@@ -67,6 +67,9 @@ export function counts(values) {
 }
 export class DeltaUploads {
     pages = null;
+    // Tokens change only when the exact validated 4 KiB block is replaced.
+    // Install atomically with pages; old snapshots retain their own tokens.
+    blockTokens = Array.from({ length: BLOCKS }, () => ({}));
     apply(data) {
         check(data.length >= 4, "truncated delta header");
         const dv = view(data), count = dv.getUint32(0, true);
@@ -87,6 +90,7 @@ export class DeltaUploads {
             ? [...this.pages]
             : Array.from({ length: 4 }, () => new Uint8Array(PAGE_SIZE));
         const changed = new Set();
+        const tokens = [...this.blockTokens];
         for (let i = 0; i < count; i++) {
             const byte = blocks[i] * BLOCK_BYTES, page = Math.floor(byte / PAGE_SIZE), start = byte % PAGE_SIZE;
             if (!changed.has(page)) {
@@ -95,8 +99,10 @@ export class DeltaUploads {
             }
             const offset = 4 + i * (4 + BLOCK_BYTES) + 4;
             pages[page].set(data.subarray(offset, offset + BLOCK_BYTES), start);
+            tokens[blocks[i]] = {};
         }
         this.pages = pages;
+        this.blockTokens = tokens;
         return pages;
     }
 }
@@ -104,10 +110,15 @@ export class UnwrittenUploadError extends Error {
 }
 export class UploadMemory {
     pages;
+    blockTokens;
+    static pixelCache = new Map();
     static hashesByImmutablePage = new WeakMap();
     ranges = null;
-    constructor(pages) {
+    constructor(pages, blockTokens) {
         this.pages = pages;
+        this.blockTokens = blockTokens;
+        if (blockTokens)
+            check(blockTokens.length === BLOCKS, "invalid immutable block tokens");
     }
     read(address, length) {
         check(Number.isInteger(address) &&
@@ -130,6 +141,49 @@ export class UploadMemory {
     }
     word(address) {
         return hostU32(this.read(address, 4), 0);
+    }
+    dependenciesFor(ranges) {
+        if (!this.blockTokens)
+            return null;
+        const blocks = new Set(), perPage = PAGE_SIZE / BLOCK_BYTES;
+        for (const [address, length] of ranges) {
+            const page = (address >>> 24) - 0xfe, start = aperture(address);
+            check(Number.isInteger(address) &&
+                (address & 7) === 0 &&
+                (page === 0 || page === 1) &&
+                Number.isInteger(length) &&
+                length >= 0 &&
+                start + length <= PAGE_SIZE, "invalid dependency range");
+            for (let block = Math.floor(start / BLOCK_BYTES); block < Math.ceil((start + length) / BLOCK_BYTES); block++) {
+                blocks.add(page * perPage + block);
+                blocks.add((page + 2) * perPage + block);
+            }
+        }
+        return [...blocks].map((index) => ({
+            index,
+            token: this.blockTokens[index],
+        }));
+    }
+    async pixelIdentity(address, width, height, pitchBits) {
+        const key = [address, width, height, pitchBits].join("/");
+        const previous = UploadMemory.pixelCache.get(key);
+        if (this.blockTokens &&
+            previous?.dependencies.every((d) => this.blockTokens[d.index] === d.token))
+            return previous.value;
+        const ranges = Array.from({ length: height }, (_, row) => [address + row * pitchBits, width * 2]);
+        const raw = concat(ranges.map(([a, n]) => this.read(a, n)));
+        const value = Object.freeze({
+            source_physical_sha256: await sha256(raw),
+            source_physical_hex: hex(raw),
+        });
+        const dependencies = this.dependenciesFor(ranges);
+        if (dependencies) {
+            if (UploadMemory.pixelCache.size >= 256 &&
+                !UploadMemory.pixelCache.has(key))
+                UploadMemory.pixelCache.delete(UploadMemory.pixelCache.keys().next().value);
+            UploadMemory.pixelCache.set(key, { dependencies, value });
+        }
+        return value;
     }
     async hashes() {
         const d = await Promise.all(this.pages.map((page) => {
