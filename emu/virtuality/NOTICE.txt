@@ -9,17 +9,16 @@ License: core/COPYING-PUAE.txt
 Corresponding browser core source: virtuality-source.tar.gz
 
 The source archive contains the pinned core, frontend build sources, integration
-patches, local board/serial headers, browser frontend and Python HLE sources.
+patches, local board/serial headers, TypeScript runtime and Python reference HLE.
 Build instructions: web/README.md inside the archive.
 Additional upstream component notices are retained in that source distribution.
 
-amitools 0.8.1 by Christian Vogelgsang: GPL-2.0-or-later.
+The read-only TypeScript filesystem reader follows the Amiga filesystem layout
+and extraction behavior of amitools 0.8.1 by Christian Vogelgsang:
+GPL-2.0-or-later.
 https://github.com/cnvogelg/amitools
-Its Python sources are included in python.zip and the source archive.
-
-Pyodide 0.28.3: Mozilla Public License 2.0; CPython and bundled packages retain
-upstream licenses. Runtime and license information:
-https://github.com/pyodide/pyodide/tree/0.28.3
+No Python interpreter, Pyodide or amitools runtime is shipped or executed by
+this player. TypeScript 5.9.3 is used only to build the JavaScript modules.
 
 Virtuality frontend and board integration modifications by alecu / contributors,
 2026, distributed under GPL version 2. No warranty. This site distributes no

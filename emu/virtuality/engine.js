@@ -1,7 +1,7 @@
-import {workerError} from './errors.js?v=20261129-errors2';
+import {workerError} from './errors.js?v=20261129-ts1';
 import {Renderer} from './renderer.js';
 class Peer{
-  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-errors2');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();onEvent({type:'error',error:e.message||'An emulator worker could not load.'});};}
+  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-ts1');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();onEvent({type:'error',error:e.message||'An emulator worker could not load.'});};}
   request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
   send(type,data={}){this.worker.postMessage({type,...data});}
   close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
@@ -12,7 +12,8 @@ export class Engine{
     this.renderer=new Renderer(this.canvas);this.running=true;
     this.cpu=new Peer('cpu-worker.js',data=>this.event(data));this.hle=new Peer('hle-worker.js',data=>this.event(data));
     this.status('Loading the Amiga and graphics processors…');
-    await Promise.all([this.cpu.request('init'),this.hle.request('init')]);
+    const [,graphics]=await Promise.all([this.cpu.request('init'),this.hle.request('init')]);
+    this.canvas.dataset.graphicsBackend=graphics.backend;
     this.status('Reading your disk image on this device…');
     const hdf=await disk.arrayBuffer(),romBytes=await rom.arrayBuffer();
     if(romBytes.byteLength!==524288)throw Error('Choose the 512 KiB A3000 Kickstart 2.04 ROM.');

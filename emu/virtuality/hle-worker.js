@@ -1,36 +1,29 @@
-let py;
-const errorsReady=import('./errors.js?v=20261129-errors2');
-const base='https://cdn.jsdelivr.net/pyodide/v0.28.3/full/';
-self.onmessage=async({data})=>{
+// TypeScript graphics/media runtime. No Python interpreter or external CDN.
+const errorsReady=import('./errors.js?v=20261129-ts1');
+let board,modules;
+// Native WebCrypto hashes yield; process requests in their original order.
+let queue=Promise.resolve();
+self.onmessage=({data})=>{queue=queue.then(()=>handle(data));};
+async function handle(data){
   let stage='Starting the graphics processor';
   try{
     let result;
     if(data.type==='init'){
-      importScripts(base+'pyodide.js');
-      py=await loadPyodide({indexURL:base});
-      stage='Loading graphics code';
-      const response=await fetch('python.zip');if(!response.ok)throw Error('Could not download graphics code (HTTP '+response.status+')');
-      const zip=await response.arrayBuffer();py.unpackArchive(zip,'zip',{extractDir:'/python'});
-      stage='Importing graphics code';
-      py.runPython("import sys; sys.path.insert(0, '/python'); from browser_board import Board; board = Board()");
-      result=true;
+      modules=await Promise.all([import('./graphics/board.js'),import('./graphics/media.js')]);
+      board=new modules[0].Board();result={backend:'typescript'};
     }else if(data.type==='media'){
       stage='Reading your disk image';
-      py.FS.writeFile('/input.hdf',new Uint8Array(data.hdf));
-      const startup=await(await fetch('Startup-Sequence')).text();py.globals.set('startup',startup);
-      py.runPython("from browser_media import prepare_media; media_zip = prepare_media('/input.hdf', startup)");
-      const proxy=py.globals.get('media_zip');result=proxy.toJs().slice().buffer;proxy.destroy();
-      py.runPython('del media_zip');py.FS.unlink('/input.hdf');
+      const response=await fetch('Startup-Sequence');if(!response.ok)throw Error('Could not download startup configuration');
+      const files=await modules[1].extractMedia(new Uint8Array(data.hdf),await response.text());
+      result=modules[1].storedZip(files).buffer;
       self.postMessage({type:'reply',request:data.request,result},[result]);return;
     }else if(data.type==='board'){
       stage='Processing a graphics frame';
-      py.globals.set('request_data',new Uint8Array(data.bytes));
-      result=JSON.parse(py.runPython('board.process(bytes(request_data.to_py()))'));
-      py.globals.delete('request_data');
-    }
+      result=await board.process(new Uint8Array(data.bytes));
+    }else throw Error('Unknown graphics request');
     self.postMessage({type:'reply',request:data.request,result});
   }catch(error){
     const {describeError}=await errorsReady;const errorInfo=describeError(error,stage);
     self.postMessage({type:'reply',request:data.request,error:errorInfo.summary,errorInfo});
   }
-};
+}

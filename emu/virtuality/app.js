@@ -1,5 +1,5 @@
-import {describeError} from './errors.js?v=20261129-errors2';
-import {Engine} from './engine.js?v=20261129-errors2';
+import {describeError} from './errors.js?v=20261129-ts1';
+import {Engine} from './engine.js?v=20261129-ts1';
 import {Controls} from './controls.js';
 import {savedMedia,saveMedia,forgetMedia} from './store.js';
 const $=id=>document.getElementById(id),canvas=$('game');
