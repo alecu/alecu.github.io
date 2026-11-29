@@ -8,14 +8,14 @@
     "web/README.md": "599c0fd96f781a3de1582486f6765721bdce1d38ddbc43f9d578e3590695288d",
     "web/app/NOTICE.txt": "b42d5312934c557046284d5827a8a738aa1a76c0c6ebc45cee8b28d6faa17ccc",
     "web/app/amiga.uae": "17e11ac0532622984b91efc82c328f496146f27ab8a9f2f4a10a3dc9ee41de2d",
-    "web/app/app.js": "8c51545d7dd518c83b79a2324666402f4d8e9af3d483da3d15efcdf87d00de73",
+    "web/app/app.js": "fd8014a0aceafde2217f366cf014cb8f87720daf1647d4e7a90b05e0c93ba389",
     "web/app/controls.js": "d8f3774fe2463ce3c7bcf58b2c8c5d8f569f469fb4a3755fc34ef4daea3d0273",
     "web/app/cpu-worker.js": "e76f5f986404ab7869137c63732535430ec1e6d3980f5b2ef3f58e84d2ba60a9",
-    "web/app/engine.js": "707ca0cec433eb31246eb5e484e90c3c5c8adf81ff199aff40e0cf2e93524dc6",
-    "web/app/errors.js": "0f5a900bfc58203a7315410bafe2af2c29b324ea4f0a86ad0934086eee1131fc",
-    "web/app/hle-worker.js": "6a8d61c586dcd9955294c8ca87cade806b7aea4680b74f4d3fdac271b242a182",
+    "web/app/engine.js": "8b9af972cb0e379e9bff35835aac489b7621ed0c01cf79cae2aed032d7c61595",
+    "web/app/errors.js": "380c0b61cc422e60b0b238c2f1cff74b01023b37cc17da1fbc872bea7d5c1b9e",
+    "web/app/hle-worker.js": "d8954007f79cf6b38b499a47b27a28c9da7e8105358ad4e36cec83c6370eed02",
     "web/app/icon.svg": "61b93f559e9eac03b01b76e3b0e5503746e0bb559cc658d5ca82a2075ad7adfa",
-    "web/app/index.html": "d829c3debe60e8053ee6eeca2cd716774db3fccbe4fac6fd390db8b898ba1445",
+    "web/app/index.html": "8350f6766f713fd470e0da396c2d67bf349c62b870d5a93970d3f3285e347ddd",
     "web/app/input-latch.js": "f9e579ef36aec2527ebe8008aae6f9f1a4ad40c9aa6684dbfcada79c6975ce78",
     "web/app/manifest.webmanifest": "6d2013e7ec0ae2104165d611cef1e1b409b26f9b87bc2655ee6f7a1c4ba3be7c",
     "web/app/renderer.js": "836a3f630ecde3cb3867a5ee813063de97efffff67d370d9dd7b0a6e3c9644d5",
@@ -37,7 +37,7 @@
     "web/tests/controls.test.mjs": "f3d67664a6106a62e8d5038f83c23dc789a084306b14fcd6b3e2d846d437dc25",
     "web/tests/core-boot.cjs": "03cc46d10091522c7a36aeaf6c0a1fb29cf0b6e1e631dc0464f06d9ab58163d1",
     "web/tests/core-game.cjs": "f4ed5b64b57dfc302e2181951b6886bc6391c905f1bb0d98d9832ac06165fb77",
-    "web/tests/errors.test.mjs": "3f5d72a5660cf1cb99367098a391109f825e32361aa02c591fed21b35bb44672"
+    "web/tests/errors.test.mjs": "66ed03395eff30465721f891be3b93ce91c847eacd611eb40dd0d65947822666"
   },
   "built_sha256": {
     "puae.js": "bd5fa7897111a7dc74a846785d77364344ca4ef4f24192fa96f3844498ddf2c4",

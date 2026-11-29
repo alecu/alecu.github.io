@@ -1,5 +1,5 @@
 let py;
-const errorsReady=import('./errors.js');
+const errorsReady=import('./errors.js?v=20261129-errors2');
 const base='https://cdn.jsdelivr.net/pyodide/v0.28.3/full/';
 self.onmessage=async({data})=>{
   let stage='Starting the graphics processor';
