@@ -1,10 +1,10 @@
-import {hostedAssets} from './asset-config.js?v=20261129-assets1';
-import {hostedMedia} from './hosted-media.js?v=20261129-assets1';
-import {describeError} from './errors.js?v=20261129-assets1';
-import {Engine} from './engine.js?v=20261129-assets1';
-import {Controls} from './controls.js?v=20261129-assets1';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-assets1';
-import {readLocalFile} from './media-input.js?v=20261129-assets1';
+import {hostedAssets} from './asset-config.js?v=20261129-pace1';
+import {hostedMedia} from './hosted-media.js?v=20261129-pace1';
+import {describeError} from './errors.js?v=20261129-pace1';
+import {Engine} from './engine.js?v=20261129-pace1';
+import {Controls} from './controls.js?v=20261129-pace1';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-pace1';
+import {readLocalFile} from './media-input.js?v=20261129-pace1';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,playing=false,loading=false,frameTimes=[],noticeTimer;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
