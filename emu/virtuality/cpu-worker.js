@@ -1,9 +1,9 @@
 /* Browser worker frontend for the separately licensed GPL-2 PUAE core. */
 let M, tracker, latch, clock, timer, paused=true, failed=false, frame=0, completed=0, updates=0;
 let input={poses:[[0,0,0,0,0,0],[0,0,0,-180,0,0]],bits:0}, applied=0;
-const log=[];let tickTotal=0;
-const version=new URL(self.location.href).searchParams.get('v')||'20261129-clock1';
-const errorsReady=import('./errors.js?v=20261129-clock1');
+const log=[];let tickTotal=0;const audioStats={frames:0,nonzero:0,peak:0};
+const version=new URL(self.location.href).searchParams.get('v')||'20261129-audio1';
+const errorsReady=import('./errors.js?v=20261129-audio1');
 function message(type,data={}){self.postMessage({type,...data});}
 async function fail(error){failed=true;clearTimeout(timer);const {describeError}=await errorsReady;const errorInfo=describeError(error,'Running the Amiga');message('error',{error:errorInfo.summary,errorInfo,log});}
 function trace(line){line=String(line);log.push(line);if(log.length>100)log.shift();if(/Virtuality browser|FAILED|Illegal instruction/.test(line))message('log',{line});}
@@ -37,13 +37,20 @@ function tick(){
     const next=tracker.next(begin,M._vt_serial_rx_count());
     if(next){const p=M._malloc(next.length);M.HEAPU8.set(next,p);const ok=M._vt_serial_rx(p,next.length);M._free(p);if(!ok)throw Error('Tracker receive queue overflow');}
     M._wasm_tick();++frame;updates=M._vt_logic_updates();
+    const audioN=M._wasm_get_audio_accum_count();
+    if(audioN){
+      const left=new Float32Array(M.HEAPU8.buffer,M._wasm_get_audio_accum_L(),audioN).slice(),right=new Float32Array(M.HEAPU8.buffer,M._wasm_get_audio_accum_R(),audioN).slice();
+      M._wasm_reset_audio_accum();audioStats.frames+=audioN;
+      for(let i=0;i<audioN;i++){audioStats.nonzero+=Number(left[i]!==0)+Number(right[i]!==0);audioStats.peak=Math.max(audioStats.peak,Math.abs(left[i]),Math.abs(right[i]));}
+      self.postMessage({type:'audio',left,right},[left.buffer,right.buffer]);
+    }
     const n=M._vt_serial_tx_length();
     if(n){tracker.receive(M.HEAPU8.slice(M._vt_serial_tx_ptr(),M._vt_serial_tx_ptr()+n));M._vt_serial_tx_clear();}
     if(M._vt_failed()||M._vt_serial_failed())throw Error('The emulator rejected unsupported board or serial work.');
     const id=M._vt_job_take();
     if(id){const bytes=M.HEAPU8.slice(M._vt_job_ptr(),M._vt_job_ptr()+M._vt_job_length()).buffer;self.postMessage({type:'board',id,update:M._vt_job_update(),bytes},[bytes]);}
     tickTotal+=performance.now()-begin;
-    if(frame%100===0){message('heartbeat',{frame,memory:M.HEAPU8.byteLength,serialBaud:tracker.baud,completed,updates,updateHz:M._vt_update_hz(),activeMs:clock.elapsed,tickMs:tickTotal/100});tickTotal=0;}
+    if(frame%100===0){message('heartbeat',{frame,memory:M.HEAPU8.byteLength,serialBaud:tracker.baud,completed,updates,updateHz:M._vt_update_hz(),activeMs:clock.elapsed,audio:{...audioStats},tickMs:tickTotal/100});tickTotal=0;}
     timer=setTimeout(tick,Math.max(0,20-(performance.now()-begin)));
   }catch(error){fail(error);}
 }
@@ -71,7 +78,7 @@ self.onmessage=async({data})=>{
       completed=M._vt_submissions();
     }else if(data.type==='pause'){
       if(data.paused)clock.pause(performance.now());else clock.resume(performance.now());
-      paused=data.paused;clearTimeout(timer);latch.clear();input.bits=0;buttons();if(!paused)tick();
+      paused=data.paused;M._wasm_reset_audio_accum();clearTimeout(timer);latch.clear();input.bits=0;buttons();if(!paused)tick();
     }else if(data.type==='inspect'){
       const files={};for(const path of ['startup.log','nm.log']){try{files[path]=M.FS.readFile('/uae_system/dh0/'+path,{encoding:'utf8'});}catch{}}
       message('reply',{request:data.request,result:{files,frame,completed,updates,updateHz:M._vt_update_hz(),activeMs:clock.elapsed,log,memory:M?.HEAPU8.byteLength}});

@@ -1,13 +1,13 @@
-import {workerError,stageError} from './errors.js?v=20261129-clock1';
+import {workerError,stageError} from './errors.js?v=20261129-audio1';
 import {Renderer} from './renderer.js';
 class Peer{
-  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-clock1');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
+  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-audio1');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
   request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
   send(type,data={}){this.worker.postMessage({type,...data});}
   close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
 }
 export class Engine{
-  constructor(canvas,{status,frame,error}){this.canvas=canvas;this.status=status;this.onframe=frame;this.onerror=error;this.frames=0;this.running=false;this.lastScene=null;this.lastNative=null;this.capture=new URLSearchParams(location.search).has('debug');this.jobs=[];this.jobBytes=0;}
+  constructor(canvas,{status,frame,error,audio}){this.canvas=canvas;this.audio=audio;this.status=status;this.onframe=frame;this.onerror=error;this.frames=0;this.running=false;this.lastScene=null;this.lastNative=null;this.capture=new URLSearchParams(location.search).has('debug');this.jobs=[];this.jobBytes=0;}
   setStage(text){this.stage=text;this.status(text);}
   async start(hdf,romBytes){
     this.running=true;
@@ -33,7 +33,8 @@ export class Engine{
   async event(data){
     if(!this.running)return;
     try{
-      if(data.type==='board'){
+      if(data.type==='audio'){this.audio?.push(data.left,data.right);}
+      else if(data.type==='board'){
         const begin=performance.now();
         if(this.capture&&this.jobs.length<64&&this.jobBytes+data.bytes.byteLength<=32*1024*1024){this.jobs.push(data.bytes.slice(0));this.jobBytes+=data.bytes.byteLength;}
         const result=await this.hle.request('board',{bytes:data.bytes},[data.bytes]);
@@ -50,7 +51,7 @@ export class Engine{
     }catch(error){if(!this.running)return;this.onerror(stageError(error,data.type==='board'?'Drawing a graphics frame':'Running the Amiga'));this.stop();}
   }
   input(state){if(this.running)this.cpu?.send('input',{state});}
-  pause(paused){this.paused=paused;this.cpu?.send('pause',{paused});}
+  pause(paused){this.paused=paused;this.audio?.pause(paused);this.cpu?.send('pause',{paused});}
   async diagnostics(){
     const encode=buffer=>{const bytes=new Uint8Array(buffer),parts=[];for(let i=0;i<bytes.length;i+=32768)parts.push(String.fromCharCode(...bytes.subarray(i,i+32768)));return btoa(parts.join(''));};
     return {scope:'Private original-game diagnostic; no ROM or disk image',frames:this.frames,cpu:await this.inspect(),
@@ -58,5 +59,5 @@ export class Engine{
       scene:this.lastScene,native:this.lastNative,jobs:this.jobs.map(encode),prefixOnly:true};
   }
   inspect(){return this.cpu?.request('inspect');}
-  stop(){clearTimeout(this.bootWatch);this.running=false;this.cpu?.close();this.hle?.close();}
+  stop(){this.audio?.close();clearTimeout(this.bootWatch);this.running=false;this.cpu?.close();this.hle?.close();}
 }

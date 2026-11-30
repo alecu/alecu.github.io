@@ -1,12 +1,13 @@
-import {hostedAssets} from './asset-config.js?v=20261129-clock1';
-import {hostedMedia} from './hosted-media.js?v=20261129-clock1';
-import {describeError} from './errors.js?v=20261129-clock1';
-import {Engine} from './engine.js?v=20261129-clock1';
-import {Controls} from './controls.js?v=20261129-clock1';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-clock1';
-import {readLocalFile} from './media-input.js?v=20261129-clock1';
+import {AudioOutput} from './audio-output.js?v=20261129-audio1';
+import {hostedAssets} from './asset-config.js?v=20261129-audio1';
+import {hostedMedia} from './hosted-media.js?v=20261129-audio1';
+import {describeError} from './errors.js?v=20261129-audio1';
+import {Engine} from './engine.js?v=20261129-audio1';
+import {Controls} from './controls.js?v=20261129-audio1';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-audio1';
+import {readLocalFile} from './media-input.js?v=20261129-audio1';
 const $=id=>document.getElementById(id),canvas=$('game');
-let disk,rom,engine,playing=false,loading=false,frameTimes=[],noticeTimer;
+let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
 const inform=text=>{$('hint').textContent=text;$('hint').hidden=false;clearTimeout(noticeTimer);if(playing)noticeTimer=setTimeout(()=>$('hint').hidden=true,5000);};
 function panel(show){$('setup').hidden=!show;$('menu').setAttribute('aria-expanded',String(show));}
@@ -21,6 +22,8 @@ $('start').addEventListener('click',async()=>{
   if(loading||(!(disk&&rom)&&!hostedAssets))return;
   controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];$('loading').hidden=false;update();
   try{
+    audio=new AudioOutput(info=>{canvas.dataset.audio=JSON.stringify(info);$('sound').textContent=info.error||(!info.paused&&info.state!=='running')?'Enable sound':info.muted?'Unmute':'Mute';$('sound').setAttribute('aria-pressed',String(info.muted));});
+    $('sound').hidden=false;try{await audio.start();}catch(problem){inform('Sound unavailable: '+problem.message);}
     let hdf,romBytes;
     if(disk&&rom){
       status('Reading your game hard disk on this device…');
@@ -35,13 +38,14 @@ $('start').addEventListener('click',async()=>{
     // references must not be rewritten before they have been read.
     disk=new File([hdf],disk?.name||'virtuality.hdf');rom=new File([romBytes],rom?.name||'kickstart.rom');
     if($('remember').checked){try{await saveMedia(disk,rom);}catch{status('Browser storage is unavailable; playing without saving files.');}}
-    engine=new Engine(canvas,{status,error,frame:()=>{
+    engine=new Engine(canvas,{status,error,audio,frame:()=>{
       if(!playing){playing=true;loading=false;status('Running on this device.');$('loading').hidden=true;panel(false);document.body.classList.add('playing');$('pause').hidden=false;update();fit();inform(controls.coarse?'Hold Walk to move; tap or hold Fire. Drag the view or enable motion aim.':'Click the game for mouse look. W walks; Space fires. Esc releases.');controls.changed();}
       const now=performance.now();frameTimes.push(now);while(frameTimes[0]<now-2000)frameTimes.shift();if(frameTimes.length>2)$('fps').textContent=((frameTimes.length-1)*1000/(now-frameTimes[0])).toFixed(1)+' FPS';
     }});
     await engine.start(hdf,romBytes);
-  }catch(problem){engine?.stop();error(problem);}
+  }catch(problem){audio?.close();engine?.stop();error(problem);}
 });
+$('sound').addEventListener('click',async()=>{if(!audio)return;try{if(!audio.paused&&(audio.context?.state!=='running'||audio.problem))await audio.start();else audio.mute(!audio.muted);}catch(problem){inform('Sound unavailable: '+problem.message);}});
 $('menu').addEventListener('click',()=>{panel($('setup').hidden);controls.release();document.exitPointerLock?.();});
 $('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{inform('Use your browser’s full-screen option, or add this app to the home screen.');}});
 $('pause').addEventListener('click',()=>{controls.release();engine?.pause(!engine.paused);$('pause').textContent=engine?.paused?'Resume':'Pause';if(engine?.paused)inform('Paused');else inform('Click or tap the view to continue.');});

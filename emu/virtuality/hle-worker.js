@@ -1,7 +1,7 @@
 // TypeScript graphics/media runtime. No Python interpreter or external CDN.
-const errorsReady=import('./errors.js?v=20261129-clock1');
+const errorsReady=import('./errors.js?v=20261129-audio1');
 let board,modules;
-const version=new URL(self.location.href).searchParams.get('v')||'20261129-clock1';
+const version=new URL(self.location.href).searchParams.get('v')||'20261129-audio1';
 // Native WebCrypto hashes yield; process requests in their original order.
 let queue=Promise.resolve();
 self.onmessage=({data})=>{queue=queue.then(()=>handle(data));};
