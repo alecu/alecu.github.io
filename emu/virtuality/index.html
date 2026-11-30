@@ -7,39 +7,51 @@
   <meta name="description" content="Play original Virtuality Dactyl Nightmare in your browser with mouse or phone motion controls.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261129-audio1">
+  <link rel="stylesheet" href="style.css?v=20261130-ui1">
   <title>Virtuality · Dactyl Nightmare</title>
 </head>
 <body>
-  <header><a class="brand" href="/projects/restorations/" aria-label="Back to restorations">V<span>IRTUALITY</span></a><span class="edition">DACTYL NIGHTMARE / 1991</span><button id="menu" aria-controls="setup" aria-expanded="true">Controls</button><button id="fullscreen" aria-label="Full screen">Full screen</button></header>
+  <header><a class="brand" href="/projects/restorations/" aria-label="Back to restorations">V<span>IRTUALITY</span></a><span class="edition">DACTYL NIGHTMARE / 1991</span><button id="menu" aria-controls="setup" aria-expanded="true" hidden>Controls</button><button id="fullscreen" aria-label="Full screen">Full screen</button></header>
   <main id="stage">
-    <canvas id="game" width="416" height="280" tabindex="0" aria-label="Dactyl Nightmare game. Click for mouse look; W walks, Space fires, Escape releases."></canvas>
-    <div id="hint" role="status">Your original game. A new way to play.</div>
+    <canvas id="game" width="416" height="280" tabindex="-1" aria-hidden="true" aria-label="Dactyl Nightmare game. Click for mouse look; W walks, Space fires, Escape releases."></canvas>
+    <div id="hint" role="status" hidden></div>
     <section id="setup" aria-labelledby="title">
-      <div class="eyebrow">VIRTUALITY 1000CS</div><h1 id="title">Step inside<br><em>Dactyl Nightmare.</em></h1>
-      <p>Mouse look on a desktop. Move your phone to aim.<br>Play in portrait or landscape.</p>
-      <details id="localFiles" open><summary>Use your own game files</summary>
-      <div class="media">
-        <label>Game hard disk <input id="disk" type="file" accept=".hdf,.img,application/octet-stream"><span id="diskName">Choose virtuality.hdf</span></label>
-        <label>A3000 Kickstart ROM <input id="rom" type="file" accept=".rom,.bin,application/octet-stream"><span id="romName">Choose Kickstart 2.04</span></label>
+      <div class="setup-content">
+        <p class="eyebrow">1991 · Virtuality 1000CS</p>
+        <h1 id="title">Dactyl Nightmare</h1>
+        <p class="intro" id="quickControls">Mouse aim · W walk · Space fire</p>
+        <button id="start" class="primary" disabled>Play</button>
+        <p id="status" role="status" aria-live="polite"></p>
+        <details id="errorDetails" hidden><summary>Error details</summary><pre id="errorText"></pre></details>
+        <details id="controlSettings" class="settings">
+          <summary>Controls</summary>
+          <div class="settings-body">
+            <p class="keys" id="keyboardHelp">Click the view to aim. <b>W</b> walk · <b>Space</b> fire<br><b>Esc</b> release mouse · <b>R</b> recenter</p>
+            <div class="options"><button id="motion">Enable motion aim</button><button id="recenter">Recenter</button><button id="credit" hidden>Credit / start</button></div>
+            <p id="motionStatus" class="small"></p>
+            <label class="remember"><input id="touchMode" type="checkbox"> Touch buttons</label>
+            <label class="sensitivity">Aim sensitivity <input id="sensitivity" type="range" min="0.04" max="0.4" step="0.01" value="0.15"><output id="sensitivityValue">0.15</output></label>
+          </div>
+        </details>
+        <details id="localFiles" class="settings" open>
+          <summary>Game files</summary>
+          <div class="settings-body">
+            <p class="privacy" id="mediaPrivacy">Choose the game disk and A3000 Kickstart 2.04 ROM.</p>
+            <div class="media">
+              <label>Hard disk <input id="disk" type="file" accept=".hdf,.img,application/octet-stream"><span id="diskName">Choose disk image</span></label>
+              <label>Kickstart ROM <input id="rom" type="file" accept=".rom,.bin,application/octet-stream"><span id="romName">Choose ROM</span></label>
+            </div>
+            <label class="remember"><input id="remember" type="checkbox" checked> Remember files in this browser</label>
+            <div class="file-actions"><button id="useIncluded" class="quiet" hidden>Use included files</button><button id="forget" class="quiet">Forget saved files</button></div>
+          </div>
+        </details>
+        <nav class="setup-links" aria-label="Project links"><a href="https://github.com/alecu/virtuality-emulator">Source</a><a href="NOTICE.txt">Licenses</a><button id="diagnostics" class="quiet" hidden>Save diagnostics</button></nav>
       </div>
-      </details>
-      <p class="privacy" id="mediaPrivacy">Use your own disk image and ROM. Files stay on this device.</p>
-      <label class="remember"><input id="remember" type="checkbox" checked> Remember my files in this browser</label>
-      <button id="start" class="primary" disabled>Load your files to play</button>
-      <p id="status" role="status" aria-live="polite">Ready when you are.</p>
-      <details id="errorDetails" hidden><summary>Error details</summary><pre id="errorText"></pre></details>
-      <div class="options"><button id="motion">Enable motion aim</button><button id="recenter">Recenter aim</button><button id="credit">Credit / start</button></div>
-      <label class="remember"><input id="touchMode" type="checkbox"> Show touch buttons</label>
-      <label class="sensitivity">Mouse / touch sensitivity <input id="sensitivity" type="range" min="0.04" max="0.4" step="0.01" value="0.15"><output id="sensitivityValue">0.15</output></label>
-      <p id="motionStatus" class="small">Motion is optional. You can always drag the game view to aim.</p>
-      <p class="keys"><b>W</b> walk · <b>Space</b> fire · <b>Esc</b> release · <b>R</b> recenter</p>
-      <button id="useIncluded" class="quiet" hidden>Use included game files</button><button id="diagnostics" class="quiet" hidden>Save diagnostics</button><button id="forget" class="quiet">Forget saved files</button><a class="quiet" href="https://github.com/alecu/virtuality-emulator">Source &amp; project</a><a class="quiet" href="NOTICE.txt">Licenses</a>
     </section>
     <div id="touchControls" aria-label="Touch game controls"><button id="walk" aria-label="Hold to walk">Walk</button><button id="aimReset" aria-label="Recenter aim">Recenter</button><button id="fire">Fire</button></div>
     <div id="loading" hidden><div class="spinner" aria-hidden="true"></div><p id="loadingText" role="status">Starting…</p></div>
   </main>
-  <footer><span id="state">MONO · ORIGINAL AMIGA GAME</span><span id="fps"></span><button id="sound" hidden>Enable sound</button><button id="pause" hidden>Pause</button></footer>
-  <script type="module" src="app.js?v=20261129-audio1"></script>
+  <footer><span id="state">DACTYL NIGHTMARE</span><span id="fps"></span><button id="sound" hidden>Enable sound</button><button id="pause" hidden>Pause</button></footer>
+  <script type="module" src="app.js?v=20261130-ui1"></script>
 </body>
 </html>

@@ -2,8 +2,8 @@
 let M, tracker, latch, clock, timer, paused=true, failed=false, frame=0, completed=0, updates=0;
 let input={poses:[[0,0,0,0,0,0],[0,0,0,-180,0,0]],bits:0}, applied=0;
 const log=[];let tickTotal=0;const audioStats={frames:0,nonzero:0,peak:0};
-const version=new URL(self.location.href).searchParams.get('v')||'20261129-audio1';
-const errorsReady=import('./errors.js?v=20261129-audio1');
+const version=new URL(self.location.href).searchParams.get('v')||'20261130-ui1';
+const errorsReady=import('./errors.js?v=20261130-ui1');
 function message(type,data={}){self.postMessage({type,...data});}
 async function fail(error){failed=true;clearTimeout(timer);const {describeError}=await errorsReady;const errorInfo=describeError(error,'Running the Amiga');message('error',{error:errorInfo.summary,errorInfo,log});}
 function trace(line){line=String(line);log.push(line);if(log.length>100)log.shift();if(/Virtuality browser|FAILED|Illegal instruction/.test(line))message('log',{line});}
