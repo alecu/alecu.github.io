@@ -18,15 +18,15 @@ video:
 image: /img/lisa-sentinel/title-hero.png
 image_alt: The Sentinel's title screen on the Apple Lisa, with the title in large block letters and the Sentinel on its tower
 description: The Sentinel for the Apple Lisa. Play it in your browser, or download the floppy for a 1 MiB Lisa 2 with Boot ROM H. Screenshots, system requirements, credits and how the port was made.
-version: Beta8
-released: November 26, 2026
+version: Beta8.1
+released: November 29, 2026
 play_url: /emu/lisaem/?disk=sentinel
 disk:
-  url: /downloads/lisa-sentinel/sentinel-lisa-beta8.dc42
-  name: sentinel-lisa-beta8.dc42
+  url: /downloads/lisa-sentinel/sentinel-lisa-beta8.1.dc42
+  name: sentinel-lisa-beta8.1.dc42
   size: 410 KB
-  sha256: b2924aaee1959492eef9d9b58bfb38aa8b44e2b5bd4c0a99aa6b71a2fa1a9342
-  sums: /downloads/lisa-sentinel/sentinel-lisa-beta8-SHA256SUMS
+  sha256: 2d95cab06cb0314f7d5bec2d465e3ee10164b8da017805c5e55b25bd0a522e84
+  sums: /downloads/lisa-sentinel/sentinel-lisa-beta8.1-SHA256SUMS
 guide:
   url: /downloads/lisa-sentinel/sentinel-lisa-player-guide.pdf
   size: 35 KB
@@ -100,7 +100,7 @@ Once you absorb the Sentinel, you can't absorb anything else, so gather the ener
     <dt>In a browser</dt><dd>Any current desktop or mobile browser</dd>
 </dl>
 
-This is a beta. Beta8 has been tested extensively on my Lisa 2/5, booting from a Floppy Emu, but not yet on other Lisas or from a real floppy drive. If you can help test it, or have any feedback at all, I'd really appreciate it: write to [{{ site.email }}](mailto:{{ site.email }}).
+This is a beta. Beta8.1 plays at the original Amiga version's pace: objects dissolve as fast as on an Amiga, and the Sentinel and its sentries get no more time per move than they would there. Beta8 has been tested extensively on my Lisa 2/5, booting from a Floppy Emu, but not yet on other Lisas or from a real floppy drive; beta8.1 so far only in emulators. If you can help test it, or have any feedback at all, I'd really appreciate it: write to [{{ site.email }}](mailto:{{ site.email }}).
 
 ## Downloads
 
