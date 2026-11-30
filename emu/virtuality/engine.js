@@ -1,7 +1,7 @@
-import {workerError,stageError} from './errors.js?v=20261129-pace1';
+import {workerError,stageError} from './errors.js?v=20261129-clock1';
 import {Renderer} from './renderer.js';
 class Peer{
-  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-pace1');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
+  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261129-clock1');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
   request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
   send(type,data={}){this.worker.postMessage({type,...data});}
   close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
@@ -40,7 +40,7 @@ export class Engine{
         const decoded=performance.now();
         if(result.operation===2){
           const counts=await this.renderer.draw(result.native);
-          this.canvas.dataset.scene=JSON.stringify({ordinal:result.ordinal,view:result.scene.view,packet:result.packet_sha256,objects:result.native.object_count,commands:result.native.command_count});
+          this.canvas.dataset.scene=JSON.stringify({ordinal:result.ordinal,update:data.update,view:result.scene.view,packet:result.packet_sha256,objects:result.native.object_count,commands:result.native.command_count});
           this.canvas.dataset.diagnostics=JSON.stringify({cpu:this.heartbeat,hleMs:decoded-begin,drawMs:performance.now()-decoded,frames:this.frames+1});
           clearTimeout(this.bootWatch);this.frames++;this.lastScene=result.scene;this.lastNative=result.native;this.onframe({ordinal:result.ordinal,counts});
         }
