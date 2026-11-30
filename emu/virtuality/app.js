@@ -1,14 +1,16 @@
-import {describeError} from './errors.js?v=20261129-touch3';
-import {Engine} from './engine.js?v=20261129-touch3';
-import {Controls} from './controls.js?v=20261129-touch3';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-touch3';
-import {readLocalFile} from './media-input.js?v=20261129-touch3';
+import {hostedAssets} from './asset-config.js?v=20261129-assets1';
+import {hostedMedia} from './hosted-media.js?v=20261129-assets1';
+import {describeError} from './errors.js?v=20261129-assets1';
+import {Engine} from './engine.js?v=20261129-assets1';
+import {Controls} from './controls.js?v=20261129-assets1';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261129-assets1';
+import {readLocalFile} from './media-input.js?v=20261129-assets1';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,playing=false,loading=false,frameTimes=[],noticeTimer;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
 const inform=text=>{$('hint').textContent=text;$('hint').hidden=false;clearTimeout(noticeTimer);if(playing)noticeTimer=setTimeout(()=>$('hint').hidden=true,5000);};
 function panel(show){$('setup').hidden=!show;$('menu').setAttribute('aria-expanded',String(show));}
-function update(){if(disk)$('diskName').textContent=disk.name??'Saved virtuality.hdf';if(rom)$('romName').textContent=rom.name??'Saved A3000 Kickstart';$('start').disabled=!disk||!rom||loading;$('start').textContent=playing?'Restart game':disk&&rom?'Enter Virtuality':'Load your files to play';}
+function update(){if(disk)$('diskName').textContent=disk.name??'Saved virtuality.hdf';if(rom)$('romName').textContent=rom.name??'Saved A3000 Kickstart';$('start').disabled=loading||(!(disk&&rom)&&!hostedAssets);$('start').textContent=playing?'Restart game':(disk&&rom)||hostedAssets?'Enter Virtuality':'Load your files to play';}
 const controls=new Controls(canvas,state=>engine?.input(state),()=>playing&&!engine?.paused,inform);
 $('touchMode').checked=controls.coarse;
 $('touchMode').addEventListener('change',e=>{controls.release();controls.coarse=e.target.checked;document.body.classList.toggle('touch',controls.coarse);fit();});
@@ -16,19 +18,25 @@ window.virtualityApp={get engine(){return engine;},controls,get playing(){return
 function error(problem){const wasPlaying=playing;loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);const info=describeError(problem);status((wasPlaying?'Game stopped: ':'Could not start: ')+info.summary);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||info.details;update();console.error(problem);}
 $('disk').addEventListener('change',e=>{disk=e.target.files[0];update();});$('rom').addEventListener('change',e=>{rom=e.target.files[0];update();});
 $('start').addEventListener('click',async()=>{
-  if(!disk||!rom||loading)return;
+  if(loading||(!(disk&&rom)&&!hostedAssets))return;
   controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];$('loading').hidden=false;update();
   try{
-    status('Reading your game hard disk on this device…');
-    const hdf=await readLocalFile(disk,'game hard disk',status);
-    status('Reading your Kickstart ROM on this device…');
-    const romBytes=await readLocalFile(rom,'Kickstart ROM',status);
+    let hdf,romBytes;
+    if(disk&&rom){
+      status('Reading your game hard disk on this device…');
+      hdf=await readLocalFile(disk,'game hard disk',status);
+      status('Reading your Kickstart ROM on this device…');
+      romBytes=await readLocalFile(rom,'Kickstart ROM',status);
+    }else{
+      status('Downloading game files…');
+      ({hdf,romBytes}=await hostedMedia(hostedAssets,status));
+    }
     // Own the bytes before saving: Android picker handles and stored Blob
     // references must not be rewritten before they have been read.
-    disk=new File([hdf],disk.name||'virtuality.hdf');rom=new File([romBytes],rom.name||'kickstart.rom');
+    disk=new File([hdf],disk?.name||'virtuality.hdf');rom=new File([romBytes],rom?.name||'kickstart.rom');
     if($('remember').checked){try{await saveMedia(disk,rom);}catch{status('Browser storage is unavailable; playing without saving files.');}}
     engine=new Engine(canvas,{status,error,frame:()=>{
-      if(!playing){playing=true;loading=false;status('Running from your local game files.');$('loading').hidden=true;panel(false);document.body.classList.add('playing');$('pause').hidden=false;update();fit();inform(controls.coarse?'Hold Walk to move; tap or hold Fire. Drag the view or enable motion aim.':'Click the game for mouse look. W walks; Space fires. Esc releases.');controls.changed();}
+      if(!playing){playing=true;loading=false;status('Running on this device.');$('loading').hidden=true;panel(false);document.body.classList.add('playing');$('pause').hidden=false;update();fit();inform(controls.coarse?'Hold Walk to move; tap or hold Fire. Drag the view or enable motion aim.':'Click the game for mouse look. W walks; Space fires. Esc releases.');controls.changed();}
       const now=performance.now();frameTimes.push(now);while(frameTimes[0]<now-2000)frameTimes.shift();if(frameTimes.length>2)$('fps').textContent=((frameTimes.length-1)*1000/(now-frameTimes[0])).toFixed(1)+' FPS';
     }});
     await engine.start(hdf,romBytes);
@@ -39,10 +47,12 @@ $('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenEle
 $('pause').addEventListener('click',()=>{controls.release();engine?.pause(!engine.paused);$('pause').textContent=engine?.paused?'Resume':'Pause';if(engine?.paused)inform('Paused');else inform('Click or tap the view to continue.');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing&&engine?.running){controls.release();engine.pause(true);$('pause').textContent='Resume';}});
 $('credit').addEventListener('click',()=>{if(!playing)return;controls.pulse('credit');setTimeout(()=>controls.pulse('start',300),700);});
+$('useIncluded').addEventListener('click',()=>{disk=rom=undefined;$('disk').value=$('rom').value='';$('diskName').textContent='Choose virtuality.hdf';$('romName').textContent='Choose Kickstart 2.04';status('Ready to enter. Game files download when you play.');update();});
 $('forget').addEventListener('click',async()=>{try{await forgetMedia();disk=rom=undefined;$('disk').value=$('rom').value='';$('diskName').textContent='Choose virtuality.hdf';$('romName').textContent='Choose Kickstart 2.04';status('Saved files removed from this browser.');update();}catch{status('Could not remove saved files. Check your browser storage settings.');}});
 function fit(){const rect=$('stage').getBoundingClientRect(),portrait=controls.coarse&&rect.height>rect.width;const h=Math.max(100,rect.height-(portrait?115:0)),w=Math.min(rect.width,h*416/280);canvas.style.width=w+'px';canvas.style.height=w*280/416+'px';}
 new ResizeObserver(fit).observe($('stage'));window.addEventListener('orientationchange',()=>setTimeout(fit,100));
-try{const saved=await savedMedia();disk=saved.disk;rom=saved.rom;if(disk&&rom)status('Your saved files are ready.');update();}catch{status('Choose files to play. Browser storage is unavailable.');}
+if(hostedAssets){$('localFiles').open=false;$('localFiles').querySelector('summary').textContent='Use your own game files (optional)';$('useIncluded').hidden=false;$('mediaPrivacy').textContent='Game files download from this site and open on this device. You can also choose your own files.';update();}
+try{const saved=await savedMedia();disk=saved.disk;rom=saved.rom;if(disk&&rom)status('Your saved files are ready.');else if(hostedAssets)status('Ready to enter. Game files download when you play.');update();}catch{status(hostedAssets?'Ready to enter. Browser storage is unavailable.':'Choose files to play. Browser storage is unavailable.');update();}
 
 $('diagnostics').hidden=!new URLSearchParams(location.search).has('debug');
 $('diagnostics').addEventListener('click',async()=>{
