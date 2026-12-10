@@ -7,17 +7,17 @@
   <meta name="description" content="Play original Virtuality Dactyl Nightmare in your browser with mouse or phone motion controls.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261210-gb1">
+  <link rel="stylesheet" href="style.css?v=20261210-gb2">
   <title>Virtuality · Dactyl Nightmare</title>
 </head>
 <body>
-  <header><a class="brand" href="/projects/restorations/" aria-label="Back to restorations">V<span>IRTUALITY</span></a><span class="edition">DACTYL NIGHTMARE / 1991</span><button id="menu" aria-controls="setup" aria-expanded="true" hidden>Controls</button><button id="fullscreen" aria-label="Full screen">Full screen</button></header>
+  <header><a class="brand" href="/projects/restorations/" aria-label="Back to restorations">V<span>IRTUALITY</span></a><span class="edition" id="edition">DACTYL NIGHTMARE / 1991</span><button id="menu" aria-controls="setup" aria-expanded="true" hidden>Controls</button><button id="fullscreen" aria-label="Full screen">Full screen</button></header>
   <main id="stage">
     <canvas id="game" width="416" height="280" tabindex="-1" aria-hidden="true" aria-label="Dactyl Nightmare game. Click for mouse look; W walks, Space fires, Escape releases."></canvas>
     <div id="hint" role="status" hidden></div>
     <section id="setup" aria-labelledby="title">
       <div class="setup-content">
-        <p class="eyebrow">1991 · Virtuality 1000CS</p>
+        <p class="eyebrow" id="eyebrow">1991 · Virtuality 1000CS</p>
         <h1 id="title">Dactyl Nightmare</h1>
         <p class="intro" id="quickControls">Mouse aim · W walk · Space fire</p>
         <div class="play-mode" role="group" aria-label="Game"><button id="gameNm" aria-pressed="true">Dactyl Nightmare</button><button id="gameGb" aria-pressed="false">Grid Busters</button></div>
@@ -62,6 +62,6 @@
     <div id="loading" hidden><div class="spinner" aria-hidden="true"></div><p id="loadingText" role="status">Starting…</p></div>
   </main>
   <footer><span id="state">DACTYL NIGHTMARE</span><span id="fps"></span><button id="leaveGame" hidden>Leave round</button><button id="sound" hidden>Enable sound</button><button id="pause" hidden>Pause</button></footer>
-  <script type="module" src="app.js?v=20261210-gb1"></script>
+  <script type="module" src="app.js?v=20261210-gb2"></script>
 </body>
 </html>

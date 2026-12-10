@@ -3,8 +3,8 @@ let M, tracker, latch, clock, wire, pacer, timer, paused=true, failed=false, fra
 let observedLog='',lastWireStatsAt=-Infinity,guestLog='nm.log',game='nm';
 let input={poses:[[0,0,0,0,0,0],[0,0,0,-180,0,0]],bits:0}, applied=0;
 const log=[];let tickTotal=0;const audioStats={frames:0,nonzero:0,peak:0};
-const version=new URL(self.location.href).searchParams.get('v')||'20261210-gb1';
-const errorsReady=import('./errors.js?v=20261210-gb1');
+const version=new URL(self.location.href).searchParams.get('v')||'20261210-gb2';
+const errorsReady=import('./errors.js?v=20261210-gb2');
 function message(type,data={}){self.postMessage({type,...data});}
 async function fail(error){if(failed)return;failed=true;clearTimeout(timer);wire?.close();const {describeError}=await errorsReady;const errorInfo=describeError(error,'Running the Amiga');message('error',{error:errorInfo.summary,errorInfo,log});}
 function trace(line){line=String(line);log.push(line);if(log.length>100)log.shift();if(/Virtuality browser|FAILED|Illegal instruction/.test(line))message('log',{line});}

@@ -1,11 +1,11 @@
-import {AudioOutput} from './audio-output.js?v=20261210-gb1';
-import {hostedAssets} from './asset-config.js?v=20261210-gb1';
-import {hostedMedia} from './hosted-media.js?v=20261210-gb1';
-import {describeError} from './errors.js?v=20261210-gb1';
-import {Engine} from './engine.js?v=20261210-gb1';
-import {Controls} from './controls.js?v=20261210-gb1';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261210-gb1';
-import {readLocalFile} from './media-input.js?v=20261210-gb1';
+import {AudioOutput} from './audio-output.js?v=20261210-gb2';
+import {hostedAssets} from './asset-config.js?v=20261210-gb2';
+import {hostedMedia} from './hosted-media.js?v=20261210-gb2';
+import {describeError} from './errors.js?v=20261210-gb2';
+import {Engine} from './engine.js?v=20261210-gb2';
+import {Controls} from './controls.js?v=20261210-gb2';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261210-gb2';
+import {readLocalFile} from './media-input.js?v=20261210-gb2';
 import {RoomClient} from './room-client.js';
 import {relayBase} from './relay-config.js';
 const $=id=>document.getElementById(id),canvas=$('game');
@@ -23,9 +23,9 @@ $('touchMode').addEventListener('change',e=>{controls.release();controls.coarse=
 window.virtualityApp={get engine(){return engine;},controls,get playing(){return playing;},get room(){return room;}};
 function error(problem){const wasPlaying=playing;loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);const info=describeError(problem);status((wasPlaying?'Game stopped: ':'Could not start: ')+info.summary);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||info.details;update();console.error(problem);}
 $('disk').addEventListener('change',e=>{disk=e.target.files[0];update();});$('rom').addEventListener('change',e=>{rom=e.target.files[0];update();});
-const titles={nm:'Dactyl Nightmare',gb:'Grid Busters'};
+const titles={nm:'Dactyl Nightmare',gb:'Grid Busters'},years={nm:'1991',gb:'1993'}; // GB's own log: (c) W. Industries Ltd. 1993
 function chooseGame(value){if(playing||loading||multiplayer)return;game=value;showGame();}
-function showGame(){$('gameNm').setAttribute('aria-pressed',String(game==='nm'));$('gameGb').setAttribute('aria-pressed',String(game==='gb'));$('title').textContent=titles[game];$('state').textContent=titles[game].toUpperCase();document.title='Virtuality · '+titles[game];}
+function showGame(){$('gameNm').setAttribute('aria-pressed',String(game==='nm'));$('gameGb').setAttribute('aria-pressed',String(game==='gb'));$('title').textContent=titles[game];$('edition').textContent=titles[game].toUpperCase()+' / '+years[game];$('eyebrow').textContent=years[game]+' · Virtuality 1000CS';$('game').setAttribute('aria-label',titles[game]+' game. Click for mouse look; W walks, Space fires, Escape releases.');$('state').textContent=titles[game].toUpperCase();document.title='Virtuality · '+titles[game];}
 $('gameNm').addEventListener('click',()=>chooseGame('nm'));$('gameGb').addEventListener('click',()=>chooseGame('gb'));chooseGame(game);
 async function startGame(network=null){
   if(loading||(!(disk&&rom)&&!hostedAssets))return;

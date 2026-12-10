@@ -8,7 +8,7 @@ export class AudioOutput {
       if(this.processorFailed){this.node?.disconnect();this.gain?.disconnect();this.context.onstatechange=null;this.context.close().catch(()=>{});this.context=this.node=this.gain=null;this.processorFailed=false;}
       if(!this.context){const Context=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Context)throw Error('Web Audio is unavailable in this browser');this.context=new Context({latencyHint:'interactive'});this.context.onstatechange=()=>this.changed();}
       const resume=this.context.resume();resume.catch(()=>{});
-      if(!this.node){await this.context.audioWorklet.addModule('audio-worklet.js?v=20261210-gb1');this.node=new AudioWorkletNode(this.context,'virtuality-paula',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});this.gain=this.context.createGain();this.node.connect(this.gain).connect(this.context.destination);this.node.port.onmessage=({data})=>{this.stats=data;this.changed();};this.node.onprocessorerror=()=>{this.processorFailed=true;this.problem='Audio playback stopped. Enable sound to retry.';this.changed();};}
+      if(!this.node){await this.context.audioWorklet.addModule('audio-worklet.js?v=20261210-gb2');this.node=new AudioWorkletNode(this.context,'virtuality-paula',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});this.gain=this.context.createGain();this.node.connect(this.gain).connect(this.context.destination);this.node.port.onmessage=({data})=>{this.stats=data;this.changed();};this.node.onprocessorerror=()=>{this.processorFailed=true;this.problem='Audio playback stopped. Enable sound to retry.';this.changed();};}
       await resume;this.problem=null;this.volume();this.changed();
     }catch(error){this.problem=error.message;this.changed();throw error;}
   }
