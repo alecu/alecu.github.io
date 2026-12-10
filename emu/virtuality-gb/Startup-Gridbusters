@@ -1,0 +1,26 @@
+; Development-only Grid Busters boot overlay.  This is an alternate launch
+; path for renderer compatibility testing; Dactyl remains the default.
+; The tracker starts immediately and the music-only CD reset is omitted.
+stack 70000
+echo "Virtuality Grid Busters development startup entered" > Work:startup.log
+Work:C/MakeDir RAM:T
+Work:C/Assign T: RAM:T
+Work:C/Assign Common: Work:Common/Common3.20
+Work:C/Assign BirdData: Common:BirdData
+Work:C/Assign GB: Work:gridbusters/GB0.01/gb
+Work:C/Assign GBTMS: GB:/tms
+Work:C/Assign GBSounds: GB://gbsounds
+Work:C/Assign GBData: GB://gbdata
+SetEnv nodeid su1
+SetEnv machine Expality
+SetEnv console cs
+SetEnv tracker tracker
+; 'c' = continual credit, same fix as the NightMare overlay: bare coinop
+; sits in its unconfigured mode-0 and never posts credits. GB's own log
+; shows "IN DEMO - NO CREDIT" with bare coinop; test whether credits take
+; it past the demo gate that never writes the GSP start mailbox.
+Run >NIL: Common:coinop c
+Run >NIL: Common:tracker fast16BIT
+CD GB:
+GB:gb.exe v n U > Work:gb.log
+echo "Grid Busters process returned" >> Work:startup.log

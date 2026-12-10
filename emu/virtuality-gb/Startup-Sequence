@@ -1,0 +1,30 @@
+; Development-only boot overlay. The trusted HDF stays attached read-only,
+; while a persistent project-local Work mirror makes reboot iterations fast.
+; Start the tracker immediately: the physical cabinet needed 25 seconds for
+; its hardware, but emulation does not. CD startup is deliberately omitted.
+stack 70000
+echo "Virtuality development startup entered" > Work:startup.log
+echo "Launching Nightmare directly with tracker and CD disabled" >> Work:startup.log
+; Recreate T: as a RAM-backed assignment. ENV: is mounted by the emulator
+; before this shell starts, avoiding an early AmigaDOS volume requester.
+Work:C/MakeDir RAM:T
+Work:C/Assign T: RAM:T
+Work:C/Assign NM: Work:NightMare/nm1.29/nm
+Work:C/Assign NMdata: Work:NightMare/nmdata
+Work:C/Assign NMsounds: Work:NightMare/nmsounds
+Work:C/Assign Common: Work:Common/Common3.20
+Work:C/Assign BirdData: Common:BirdData
+SetEnv nodeid su1
+SetEnv machine Expality
+SetEnv console cs
+SetEnv tracker tracker
+; Attract default: bare coinop posts no credit, so Dactyl stays in its
+; attract sequence. The credited variant is Startup-Sequence.credit
+; (NM_CREDIT=1 tools/run_nm.sh); see EVIDENCE 2026-08-22 for the credit path.
+Run >NIL: Common:coinop
+Run >NIL: Common:tracker fast16BIT
+; Preserve the cabinet's Work:nm launch options. Running the binary without
+; these arguments only enters its low-level board idle loop.
+CD NM:
+NM:nm e n v h b8 t210 > Work:nm.log
+echo "Nightmare process returned" >> Work:startup.log
