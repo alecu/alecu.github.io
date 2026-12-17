@@ -7,10 +7,8 @@ order: 6
 years: 2026
 tagline: Geoff Crammond's The Sentinel, ported to the Apple Lisa.
 intro: >-
-  A port of the 1986 classic to a computer that never had it. It runs the Amiga version's
-  original 68000 code, draws in the Lisa's black-and-white pixels with the ZX Spectrum version's
-  patterns, and plays the BBC Micro's music on the Lisa's speaker. Play it in your browser, or
-  boot the floppy on a real Lisa 2.
+  The 1986 classic, with the Amiga version's code, the ZX Spectrum version's black-and-white look
+  and the BBC Micro's music. Play it in your browser or on a real Lisa 2.
 # The hero shows the video when there is one; the image is the social card and the homepage picture.
 video:
   youtube: DaEQIPbXOjQ
@@ -20,6 +18,8 @@ image_alt: The Sentinel's title screen on the Apple Lisa, with the title in larg
 description: The Sentinel for the Apple Lisa. Play it in your browser, or download the floppy for a 1 MiB Lisa 2 with Boot ROM H. Screenshots, system requirements, credits and how the port was made.
 version: Beta8.1
 released: November 29, 2026
+# The same day, for its place in the RSS feed, which has every project with a `released` date.
+date: 2026-11-29
 play_url: /emu/lisaem/?disk=sentinel
 disk:
   url: /downloads/lisa-sentinel/sentinel-lisa-beta8.1.dc42
@@ -40,7 +40,7 @@ screenshots:
     caption: Start at landscape 0000. Each landscape opens with a view from above; press any key to begin.
   - file: sentinel-scanner
     alt: The Sentinel on its tower at the top of a hill, looking down at you, with the scanner at the top right of the screen full of static
-    caption: The Sentinel has turned to look down at you, so the scanner at the top right fills with static. While it can see your square, it drains your energy, one unit at a time. Get out of its sight, or press H to hyperspace.
+    caption: The scanner at the top right fills with static when the Sentinel sees you. It drains your energy, so get out of its sight or press H to hyperspace.
   - file: overview
     alt: An overview of the whole landscape with its trees, seen from above
     caption: Press M while looking at clear sky to see the whole landscape from above and plan your climb.
@@ -58,17 +58,17 @@ screenshots:
     caption: After a transfer, absorb the robot you left behind to get its energy back.
   - file: next-code
     alt: The secret entry code 44881440 for landscape 0002, in block numbers, next to the Sentinel
-    caption: Once you absorb the Sentinel you can't absorb anything else. Create a robot on its tower, transfer into it and hyperspace from the Sentinel's square to win the code for the next landscape.
+    caption: After absorbing the Sentinel, create a robot on its tower, transfer into it and hyperspace to win the code for the next landscape.
 ---
 ## Play it
 
 ### In your browser
 
-[Play The Lisa Sentinel]({{ page.play_url | prepend: site.baseurl }}) in LisaEm Web, the LisaEm emulator compiled to WebAssembly. The disk loads and the Lisa starts up by itself, through the same Rev H boot ROM as a real Lisa 2. Click the screen so the Lisa gets the keyboard. On a phone or tablet, the page shows large buttons for the game's keys beside or under the screen.
+[Play The Lisa Sentinel]({{ page.play_url | prepend: site.baseurl }}) in LisaEm Web. Click the screen to use the mouse and keyboard, and press <kbd>Esc</kbd> to release the mouse. On a phone or tablet, use the on-screen buttons.
 
 ### On a real Lisa
 
-[Download the disk image]({{ page.disk.url | prepend: site.baseurl }}). It's a Disk Copy 4.2 image of a 400K floppy, with the 12-byte sector tags the Lisa's boot ROM checks. Put it on a floppy emulator that takes Disk Copy 4.2 images, or write it to a 400K disk with a tool that keeps the tags. Then start the Lisa from the floppy drive. No hard disk is needed.
+[Download the disk image]({{ page.disk.url | prepend: site.baseurl }}). Put it on a floppy emulator that takes dc42 images, or write it to a 400K disk with a tool that keeps the sector tags. Then start the Lisa from the floppy drive. No hard disk is needed. The Lisa must have its original display circuitry: the game won't work yet on a Lisa modified for 1:1 square pixels.
 
 ### Controls
 
@@ -83,24 +83,22 @@ screenshots:
 | <kbd>U</kbd> | U-turn |
 | <kbd>M</kbd> | Overview of the landscape, while looking at clear sky. <kbd>Return</kbd> goes back. |
 
-Start at landscape 0000. Absorb trees for energy, stack boulders, create robots on higher ground and transfer into them, until you can see the Sentinel's platform. Stay out of the Sentinel's sight while you climb: it drains your energy.
+Start at landscape 0000. Absorb trees for energy, stack boulders, create robots on higher ground and transfer into them, until you can see the Sentinel's platform. Stay out of its sight while you climb: it drains your energy.
 
-Once you absorb the Sentinel, you can't absorb anything else, so gather the energy you need first. To win the landscape, create a robot on the Sentinel's tower, transfer into it so you stand on the Sentinel's square, and hyperspace from there. The [player guide]({{ page.guide.url | prepend: site.baseurl }}) has the details and the codes for nine landscapes.
+Once you absorb the Sentinel, you can't absorb anything else, so gather the energy you need first. To win, create a robot on its tower, transfer into it and hyperspace. The [player guide]({{ page.guide.url | prepend: site.baseurl }}) has the details and the codes for nine landscapes.
 
 ## System requirements
 
 <dl class="spec-list">
     <dt>Computer</dt><dd>Apple Lisa 2 (2/5 or 2/10) with Boot ROM H</dd>
     <dt>Memory</dt><dd>1 MiB</dd>
-    <dt>Drive</dt><dd>The Lisa 2's Sony 400K floppy drive, or a floppy emulator in its place</dd>
-    <dt>Screen</dt><dd>The standard 720 &times; 364 display</dd>
-    <dt>Input</dt><dd>Lisa keyboard and mouse</dd>
-    <dt>Sound</dt><dd>The Lisa's built-in speaker</dd>
-    <dt>Not supported yet</dt><dd>The Lisa 1 and its Twiggy drives, the Macintosh XL's 3A ROM, and Lisas with the screen modification kit</dd>
+    <dt>Drive</dt><dd>The built-in 400K floppy drive, or a floppy emulator</dd>
+    <dt>Screen</dt><dd>The original 720 &times; 364 display circuitry. Lisas modified for 1:1 square pixels won't work yet</dd>
+    <dt>Not supported yet</dt><dd>The Lisa 1 and its Twiggy drives, and the Macintosh XL's 3A ROM</dd>
     <dt>In a browser</dt><dd>Any current desktop or mobile browser</dd>
 </dl>
 
-This is a beta. Beta8.1 plays at the original Amiga version's pace: objects dissolve as fast as on an Amiga, and the Sentinel and its sentries get no more time per move than they would there. Beta8 has been tested extensively on my Lisa 2/5, booting from a Floppy Emu, but not yet on other Lisas or from a real floppy drive; beta8.1 so far only in emulators. If you can help test it, or have any feedback at all, I'd really appreciate it: write to [{{ site.email }}](mailto:{{ site.email }}).
+This is a beta. Beta8 was tested on my Lisa 2/5 with a Floppy Emu, and beta8.1 only in emulators so far. If you can try it on another Lisa or from a real floppy, or have any feedback, write to {% include email.html %}.
 
 ## Downloads
 
@@ -108,7 +106,7 @@ This is a beta. Beta8.1 plays at the original Amiga version's pace: objects diss
     <li>
         <a class="download-list__main" href="{{ page.disk.url | prepend: site.baseurl }}" download>
             <span class="download-list__title">Disk image, {{ page.version | downcase }}</span>
-            <span class="download-list__meta">{{ page.disk.name }} &middot; Disk Copy 4.2, 400K &middot; {{ page.disk.size }}</span>
+            <span class="download-list__meta">{{ page.disk.name }} &middot; 400K floppy &middot; {{ page.disk.size }}</span>
         </a>
         <p class="download-list__note">SHA-256 <code>{{ page.disk.sha256 }}</code> (<a href="{{ page.disk.sums | prepend: site.baseurl }}">checksum file</a>)</p>
     </li>
@@ -117,26 +115,20 @@ This is a beta. Beta8.1 plays at the original Amiga version's pace: objects diss
             <span class="download-list__title">Player guide</span>
             <span class="download-list__meta">PDF, one page &middot; {{ page.guide.size }}</span>
         </a>
-        <p class="download-list__note">How to win, the Lisa controls, and the codes for nine landscapes, ready to print.</p>
+        <p class="download-list__note">How to play, the controls, and the codes for nine landscapes.</p>
         <img class="download-list__preview" src="{{ page.guide.preview | prepend: '/' | prepend: site.baseurl }}" alt="The one-page player guide" width="424" height="600" loading="lazy">
     </li>
 </ul>
 
 ## How it was made
 
-I made The Lisa Sentinel in October and November 2026, together with two AI coding agents, OpenAI's Codex and Anthropic's Claude.
+The Lisa Sentinel was produced in October and November 2026, using Codex, Claude and a lot of guidance and testing.
 
-The Lisa and the Amiga share a CPU, the Motorola 68000, so the port keeps the Amiga version's original code. Steve Bak's 1987 conversion still generates the landscapes, moves the Sentinel and its sentries, and works out every view. What the Lisa doesn't have are the Amiga's custom chips, so everything that used them was replaced with Lisa code: the drawing, the screen, the sound, the keyboard and the mouse.
+The Lisa and the Amiga share a CPU, the Motorola 68000, so the game runs the Amiga version's original code. The drawing, sound, keyboard and mouse code is new, written for the Lisa.
 
-The Lisa's screen is 720 &times; 364 black-and-white pixels, each one taller than it is wide. The ZX Spectrum version had already shown how to draw The Sentinel with two colours, so its patterns and screen layouts are the reference for the Lisa's. The Lisa draws each view itself, from the original engine's view angles, in its own pixels and corrected for their shape. It draws into one screen page while you look at the other, and swaps them during the vertical retrace. The title, landscape, code and victory screens are redrawn natively in the Spectrum layout.
+The patterns and screen layouts follow the ZX Spectrum version, redrawn for the Lisa's tall pixels. The music and sound effects are the BBC Micro's, which the Amiga code still carried.
 
-The sound comes from the BBC Micro, where the game started. The Amiga code still carried the BBC version's sound and music routines, and its music data byte for byte. A small module plays them on the Lisa's speaker through the shift register of one of its VIA chips. The Lisa's keyboard and mouse talk to the original command handlers, so the controls work as on the Amiga.
-
-The floppy boots with [Tom Stepleton's Lisa bootloader](https://github.com/stepleton/bootloader). While the game loads, it shows a black-and-white version of the original artwork with a progress bar.
-
-To test the game automatically, we built [LisaEm Web](https://github.com/arcanebyte/lisaem/pull/100): the LisaEm emulator compiled to WebAssembly, with an interface that lets a program boot the Lisa, press keys, move the mouse and read the screen. Recorded games replay tick by tick: a win on landscape 0000, a loss to the Sentinel and a failed hyperspace. Each one has to match at every one of the game's 50 Hz ticks, from two cold boots. A 68000 harness built on Musashi replays the winning route at full speed. Along the way, the game uncovered bugs in LisaEm's 68000 and timer emulation, which LisaEm Web fixes. It's also the emulator that runs the game on this page.
-
-The betas then go to my Lisa 2/5, for what an emulator can't show, like how the speaker sounds and how the mouse feels.
+[LisaEm Web](https://github.com/arcanebyte/lisaem/pull/100), the emulator that runs the game on this page, was built to test the port.
 
 ## Credits
 
