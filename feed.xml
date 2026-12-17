@@ -1,7 +1,11 @@
 ---
 layout: null
 ---
-{% assign posts = site.posts | where_exp: "p", "p.archive != true" %}<?xml version="1.0" encoding="UTF-8"?>
+{%- comment %} Posts, plus the projects that have a `released` date, newest first. Nothing, not even a line break, may come before the XML declaration. {% endcomment -%}
+{%- assign posts = site.posts | where_exp: "p", "p.archive != true" -%}
+{%- assign releases = site.projects | where_exp: "p", "p.released != nil" -%}
+{%- assign items = posts | concat: releases | sort: "date" | reverse -%}
+<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>{{ site.title | xml_escape }}</title>
@@ -10,13 +14,18 @@ layout: null
     <atom:link href="{{ "/feed.xml" | prepend: site.baseurl | prepend: site.url }}" rel="self" type="application/rss+xml" />
     <pubDate>{{ site.time | date_to_rfc822 }}</pubDate>
     <lastBuildDate>{{ site.time | date_to_rfc822 }}</lastBuildDate>
-    {% for post in posts limit:10 %}
+    {% for item in items limit:10 %}
+      {% if item.released %}
+      {% capture description %}<p><img src="{{ item.image | prepend: site.baseurl | prepend: site.url }}" alt="{{ item.image_alt }}"></p><p>{{ item.tagline }}</p><p>{{ item.intro }}</p>{% endcapture %}
+      {% else %}
+      {% assign description = item.content %}
+      {% endif %}
       <item>
-        <title>{{ post.title | xml_escape }}</title>
-        <description>{{ post.content | xml_escape }}</description>
-        <pubDate>{{ post.date | date_to_rfc822 }}</pubDate>
-        <link>{{ post.url | prepend: site.baseurl | prepend: site.url }}</link>
-        <guid isPermaLink="true">{{ post.url | prepend: site.baseurl | prepend: site.url }}</guid>
+        <title>{{ item.title | xml_escape }}</title>
+        <description>{{ description | xml_escape }}</description>
+        <pubDate>{{ item.date | date_to_rfc822 }}</pubDate>
+        <link>{{ item.url | prepend: site.baseurl | prepend: site.url }}</link>
+        <guid isPermaLink="true">{{ item.url | prepend: site.baseurl | prepend: site.url }}</guid>
       </item>
     {% endfor %}
   </channel>

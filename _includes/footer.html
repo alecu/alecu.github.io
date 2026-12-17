@@ -4,10 +4,8 @@
         <ul class="social">
             <li><a href="https://github.com/{{ site.github_username }}">GitHub</a></li>
             {% if site.instagram_username %}<li><a href="https://instagram.com/{{ site.instagram_username }}">Instagram</a></li>{% endif %}
-            <li><a href="https://twitter.com/{{ site.twitter_username }}">Twitter</a></li>
             <li><a href="https://linkedin.com/in/{{ site.linkedin_username }}">LinkedIn</a></li>
-            <li><a href="https://launchpad.net/~{{ site.launchpad_username }}">Launchpad</a></li>
-            <li><a href="mailto:{{ site.email }}">{{ site.email }}</a></li>
+            <li>{% include email.html %}</li>
             <li><a href="{{ '/feed.xml' | prepend: site.baseurl }}">{{ t.footer.feed }}</a></li>
         </ul>
         <p class="copyright">

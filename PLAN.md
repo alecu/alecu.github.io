@@ -84,7 +84,7 @@ Mobile stacks the cards with Ventilastation first. Below the fold:
 
 ## Technical approach
 
-- Jekyll, GitHub Pages compatible. Plugins: `jekyll-seo-tag`, `jekyll-redirect-from`. The RSS feed is a hand-written `feed.xml` that skips archived posts.
+- Jekyll, GitHub Pages compatible. Plugins: `jekyll-seo-tag`, `jekyll-redirect-from`. The RSS feed is a hand-written `feed.xml` that skips archived posts and includes the projects with a `released` date.
 - Remove Bootstrap 3, jQuery, Grunt/LESS, and the `theme: jekyll-theme-cayman` line. Plain CSS, dark retro-futurist look, light/dark following the system.
 - Keep existing post URLs. Use `redirect_from` wherever a URL changes. Switch `url` to https.
 - Localisation-ready: `lang:` in front matter, UI strings in `_data/i18n.yml`, `/es/` reserved, `hreflang` added when Spanish pages exist.

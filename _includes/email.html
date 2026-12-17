@@ -1,0 +1,4 @@
+{%- comment %} The address in a form simple scrapers miss; js/email.js turns it into a mailto link. {% endcomment -%}
+{%- assign address = site.email | split: "@" -%}
+<a class="email">{{ address[0] }} (at) {{ address[1] | replace: ".", " (dot) " }}</a>
+{%- comment %} The dashes keep line breaks out of the sentence around the include. {% endcomment -%}
