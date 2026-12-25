@@ -1,11 +1,13 @@
-import {AudioOutput} from './audio-output.js?v=20261225-motion1';
-import {hostedAssets} from './asset-config.js?v=20261225-motion1';
-import {hostedMedia} from './hosted-media.js?v=20261225-motion1';
-import {describeError} from './errors.js?v=20261225-motion1';
-import {Engine} from './engine.js?v=20261225-motion1';
-import {Controls} from './controls.js?v=20261225-motion1';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261225-motion1';
-import {readLocalFile} from './media-input.js?v=20261225-motion1';
+import {AudioOutput} from './audio-output.js?v=20261225-cam2';
+import {hostedAssets} from './asset-config.js?v=20261225-cam2';
+import {hostedMedia} from './hosted-media.js?v=20261225-cam2';
+import {cameraTest} from './features.js?v=20261225-cam2';
+import {installCameraPanel} from './camera-panel.js?v=20261225-cam2';
+import {describeError} from './errors.js?v=20261225-cam2';
+import {Engine} from './engine.js?v=20261225-cam2';
+import {Controls} from './controls.js?v=20261225-cam2';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261225-cam2';
+import {readLocalFile} from './media-input.js?v=20261225-cam2';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
@@ -16,6 +18,9 @@ const controls=new Controls(canvas,state=>engine?.input(state),()=>playing&&!eng
 $('touchMode').checked=controls.coarse;
 function describeControls(){$('quickControls').textContent=controls.coarse?'Move the phone or drag to aim · Hold Walk · Tap Fire':'Mouse aim · W walk · Space fire';$('keyboardHelp').hidden=controls.coarse;}
 describeControls();
+controls.cameraTest=cameraTest;
+controls.camera=installCameraPanel({stage:$('stage'),controls,inform,test:cameraTest,game:()=>({fps:frameTimes.length>2?(frameTimes.length-1)*1000/(performance.now()-frameTimes[0]):null,heartbeat:engine?.heartbeat})});
+if(cameraTest){document.querySelector('.eyebrow').textContent='Camera aiming test';$('quickControls').textContent='Press Play, then tap Use camera and turn the phone to aim. Camera pictures stay on this device.';}
 $('touchMode').addEventListener('change',e=>{controls.release();controls.coarse=e.target.checked;document.body.classList.toggle('touch',controls.coarse);describeControls();fit();});
 window.virtualityApp={get engine(){return engine;},controls,get playing(){return playing;}};
 function error(problem){const wasPlaying=playing;loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);const info=describeError(problem);status((wasPlaying?'Game stopped: ':'Could not start: ')+info.summary);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||info.details;update();console.error(problem);}

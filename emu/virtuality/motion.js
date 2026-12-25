@@ -1,6 +1,6 @@
 // Owns the browser's motion-sensor subscription and explains why it fails.
 // States: off, starting (waiting for a first reading), on, unavailable.
-const DRAG='Drag the view to aim instead.';
+export const DRAG='Drag the view to aim instead.';
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
 export const problems={
   insecure:`Motion aim needs a secure (https) page. ${DRAG}`,
@@ -11,6 +11,8 @@ export const problems={
   noOrientation:`The motion sensors respond, but the browser isn't reporting the phone's direction. ${DRAG}`,
   noData:`No motion sensor data arrived. This device may not have the sensors, or the browser may be blocking them: check "Motion sensors" in its site settings. ${DRAG}`,
 };
+// Problems a phone can work around by tracking its camera picture instead.
+export const cameraHelps=problem=>[problems.noGyroscope,problems.noOrientation,problems.noData].includes(problem);
 export class MotionSensors{
   constructor(aim,{changed,moved,host=globalThis,wait=3000}){
     this.aim=aim;this.changed=changed;this.moved=moved;this.host=host;this.wait=wait;

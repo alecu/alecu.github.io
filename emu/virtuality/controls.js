@@ -1,5 +1,5 @@
-import {Rig, MotionAim} from './rig.js?v=20261225-motion1';
-import {MotionSensors} from './motion.js?v=20261225-motion1';
+import {Rig, MotionAim} from './rig.js?v=20261225-cam2';
+import {MotionSensors,DRAG,cameraHelps} from './motion.js?v=20261225-cam2';
 // Independent pointers let players hold Walk and Fire at the same time.
 export class HoldButton {
   constructor(button, active, changed) {
@@ -82,20 +82,26 @@ export class Controls {
   pulse(name,duration=160){this.pulses.add(name);this.changed();setTimeout(()=>{this.pulses.delete(name);this.changed();},duration);}
   toggleMotion(){
     // Repeat the reason at once; the retry then takes a few seconds.
-    if(this.sensors.problem)this.inform(this.sensors.problem,15000);
-    this.sensors.toggle();
+    if(this.motionProblem)this.inform(this.motionProblem,15000);
+    if(this.camera?.active)this.camera.stop();this.sensors.toggle();
   }
   // Runs from the Play tap. Motion is on by default on touch devices, unless
   // the player has turned it off.
-  autoMotion(){if(this.coarse&&this.sensors.wanted&&['off','unavailable'].includes(this.sensors.state))this.sensors.enable();}
+  autoMotion(){if(!this.cameraTest&&!this.camera?.active&&this.coarse&&this.sensors.wanted&&['off','unavailable'].includes(this.sensors.state))this.sensors.enable();}
   // The phone has usually moved during loading: start facing forward.
   begin(){
-    if(this.sensors.state==='on')this.motion.recenter();
+    if(this.sensors.state==='on'||this.camera?.active)this.motion.recenter();
     this.changed();
-    if(this.coarse&&this.sensors.problem)this.inform(this.sensors.problem,15000);
+    if(this.camera?.active)this.inform('Turn the phone to look · Hold Walk · Tap Fire');
+    else if(this.cameraTest)this.inform('Tap Use camera, then turn the phone to aim.',10000);
+    else if(this.coarse&&this.motionProblem)this.inform(this.motionProblem,15000);
     else this.inform(!this.coarse?'Click to aim · W walk · Space fire':this.sensors.state==='on'?'Move the phone or drag to aim · Hold Walk · Tap Fire':'Drag to aim · Hold Walk · Tap Fire');
   }
   showMotion(state,problem){
+    if(this.camera?.supported&&cameraHelps(problem)){
+      this.camera.offer();problem=problem.replace(DRAG,'Tap Use camera to aim by turning the phone, or drag the view.');
+    }
+    this.motionProblem=problem;
     const label={off:'off',starting:'starting…',on:'on',unavailable:'unavailable'}[state];
     const toggle=document.getElementById('motionToggle');
     toggle.textContent='Motion: '+label;toggle.dataset.state=state;

@@ -3,7 +3,7 @@ self.onmessage=async({data:config})=>{
   let stage='Downloading game files';
   try{
     const {openAssets}=await import('./asset-package.js?v='+version);
-    if(config.url!=='assets.bin'||!Number.isInteger(config.bytes)||config.bytes<36||config.bytes>64*1024*1024)throw Error('Invalid hosted asset configuration');
+    if(!['assets.bin','../virtuality/assets.bin'].includes(config.url)||!Number.isInteger(config.bytes)||config.bytes<36||config.bytes>64*1024*1024)throw Error('Invalid hosted asset configuration');
     const response=await fetch(config.url+'?v='+config.sha256);if(!response.ok)throw Error('Could not download game files (HTTP '+response.status+').');
     if(!response.body)throw Error('The game download has no content.');
     const reader=response.body.getReader(),bytes=new Uint8Array(config.bytes);let at=0;

@@ -42,3 +42,17 @@ body.playing.touch #motionToggle { display: block; }
 #motionToggle[data-state=on] { background: var(--mint); border-color: var(--mint); color: #112820; }
 #motionToggle[data-state=unavailable] { border-color: #e9b382; color: #f0c4b2; }
 body.playing.touch #hint { top: 3.75rem; border-radius: 1rem; }
+
+/* Camera aiming, for phones without a gyroscope. */
+#cameraToggle { position: absolute; z-index: 2; display: none; top: .5rem; left: max(.5rem, env(safe-area-inset-left)); padding: .4rem .8rem; border-radius: 2rem; background: #182e3ce8; border-color: #648393; font-size: .8rem; font-weight: 650; }
+body.playing #cameraToggle { display: block; }
+#cameraToggle[data-state=on] { background: var(--mint); border-color: var(--mint); color: #112820; }
+#cameraToggle[data-state=unavailable] { border-color: #e9b382; color: #f0c4b2; }
+#cameraPanel { position: absolute; z-index: 1; top: 3.6rem; left: max(.5rem, env(safe-area-inset-left)); display: flex; gap: .5rem; padding: .4rem; border-radius: .5rem; background: #111a21c8; font-size: .68rem; }
+#cameraPanel.small > div { display: none; }
+#cameraPanel video { cursor: pointer; width: 56px; height: 72px; object-fit: contain; background: #000; }
+#cameraPanel pre { margin: 0 0 .2rem; font: inherit; line-height: 1.35; font-variant-numeric: tabular-nums; }
+#cameraPanel label { display: flex; align-items: center; gap: .3rem; }
+#cameraPanel input { width: 90px; accent-color: var(--mint); }
+#cameraPanel button { min-height: 32px; padding: .2rem .6rem; font-size: .7rem; }
+@media (orientation: portrait) { #cameraPanel { top: auto; bottom: 7rem; } }
