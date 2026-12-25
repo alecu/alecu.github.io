@@ -1,20 +1,20 @@
-import {AudioOutput} from './audio-output.js?v=20261130-ui1';
-import {hostedAssets} from './asset-config.js?v=20261130-ui1';
-import {hostedMedia} from './hosted-media.js?v=20261130-ui1';
-import {describeError} from './errors.js?v=20261130-ui1';
-import {Engine} from './engine.js?v=20261130-ui1';
-import {Controls} from './controls.js?v=20261130-ui1';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261130-ui1';
-import {readLocalFile} from './media-input.js?v=20261130-ui1';
+import {AudioOutput} from './audio-output.js?v=20261225-motion1';
+import {hostedAssets} from './asset-config.js?v=20261225-motion1';
+import {hostedMedia} from './hosted-media.js?v=20261225-motion1';
+import {describeError} from './errors.js?v=20261225-motion1';
+import {Engine} from './engine.js?v=20261225-motion1';
+import {Controls} from './controls.js?v=20261225-motion1';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261225-motion1';
+import {readLocalFile} from './media-input.js?v=20261225-motion1';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
-const inform=text=>{$('hint').textContent=text;$('hint').hidden=false;clearTimeout(noticeTimer);if(playing)noticeTimer=setTimeout(()=>$('hint').hidden=true,5000);};
+const inform=(text,duration=5000)=>{$('hint').textContent=text;$('hint').hidden=false;clearTimeout(noticeTimer);if(playing)noticeTimer=setTimeout(()=>$('hint').hidden=true,duration);};
 function panel(show){$('setup').hidden=!show;canvas.tabIndex=show?-1:0;canvas.setAttribute('aria-hidden',String(show));$('menu').setAttribute('aria-expanded',String(show));$('menu').textContent=show?'Close':'Controls';}
 function update(){if(disk)$('diskName').textContent=disk.name??'Saved virtuality.hdf';if(rom)$('romName').textContent=rom.name??'Saved A3000 Kickstart';$('start').disabled=loading||(!(disk&&rom)&&!hostedAssets);$('start').textContent=playing?'Restart game':(disk&&rom)||hostedAssets?'Play':'Choose game files';$('menu').hidden=!playing;$('credit').hidden=!playing;}
 const controls=new Controls(canvas,state=>engine?.input(state),()=>playing&&!engine?.paused,inform);
 $('touchMode').checked=controls.coarse;
-function describeControls(){$('quickControls').textContent=controls.coarse?'Drag to aim · Hold Walk · Tap Fire':'Mouse aim · W walk · Space fire';$('keyboardHelp').hidden=controls.coarse;}
+function describeControls(){$('quickControls').textContent=controls.coarse?'Move the phone or drag to aim · Hold Walk · Tap Fire':'Mouse aim · W walk · Space fire';$('keyboardHelp').hidden=controls.coarse;}
 describeControls();
 $('touchMode').addEventListener('change',e=>{controls.release();controls.coarse=e.target.checked;document.body.classList.toggle('touch',controls.coarse);describeControls();fit();});
 window.virtualityApp={get engine(){return engine;},controls,get playing(){return playing;}};
@@ -22,7 +22,7 @@ function error(problem){const wasPlaying=playing;loading=false;playing=false;doc
 $('disk').addEventListener('change',e=>{disk=e.target.files[0];update();});$('rom').addEventListener('change',e=>{rom=e.target.files[0];update();});
 $('start').addEventListener('click',async()=>{
   if(loading||(!(disk&&rom)&&!hostedAssets))return;
-  controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];status('Starting…');$('loading').hidden=false;update();
+  controls.autoMotion();controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];status('Starting…');$('loading').hidden=false;update();
   try{
     audio=new AudioOutput(info=>{canvas.dataset.audio=JSON.stringify(info);$('sound').textContent=info.error||(!info.paused&&info.state!=='running')?'Enable sound':info.muted?'Unmute':'Mute';$('sound').setAttribute('aria-pressed',String(info.muted));});
     $('sound').hidden=false;try{await audio.start();}catch(problem){inform('Sound unavailable: '+problem.message);}
@@ -41,7 +41,7 @@ $('start').addEventListener('click',async()=>{
     disk=new File([hdf],disk?.name||'virtuality.hdf');rom=new File([romBytes],rom?.name||'kickstart.rom');
     if($('remember').checked){try{await saveMedia(disk,rom);}catch{status('Browser storage is unavailable; playing without saving files.');}}
     engine=new Engine(canvas,{status,error,audio,frame:()=>{
-      if(!playing){playing=true;loading=false;status('Running');$('loading').hidden=true;panel(false);document.body.classList.add('playing');$('pause').hidden=false;update();fit();inform(controls.coarse?'Drag to aim · Hold Walk · Tap Fire':'Click to aim · W walk · Space fire');controls.changed();}
+      if(!playing){playing=true;loading=false;status('Running');$('loading').hidden=true;panel(false);document.body.classList.add('playing');$('pause').hidden=false;update();fit();controls.begin();}
       const now=performance.now();frameTimes.push(now);while(frameTimes[0]<now-2000)frameTimes.shift();if(frameTimes.length>2)$('fps').textContent=((frameTimes.length-1)*1000/(now-frameTimes[0])).toFixed(1)+' FPS';
     }});
     await engine.start(hdf,romBytes);

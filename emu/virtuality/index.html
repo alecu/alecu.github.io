@@ -7,7 +7,7 @@
   <meta name="description" content="Play original Virtuality Dactyl Nightmare in your browser with mouse or phone motion controls.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261130-ui1">
+  <link rel="stylesheet" href="style.css?v=20261225-motion1">
   <title>Virtuality · Dactyl Nightmare</title>
 </head>
 <body>
@@ -27,7 +27,7 @@
           <summary>Controls</summary>
           <div class="settings-body">
             <p class="keys" id="keyboardHelp">Click the view to aim. <b>W</b> walk · <b>Space</b> fire<br><b>Esc</b> release mouse · <b>R</b> recenter</p>
-            <div class="options"><button id="motion">Enable motion aim</button><button id="recenter">Recenter</button><button id="credit" hidden>Credit / start</button></div>
+            <div class="options"><button id="motion" aria-pressed="false">Motion aim: off</button><button id="recenter">Recenter</button><button id="credit" hidden>Credit / start</button></div>
             <p id="motionStatus" class="small"></p>
             <label class="remember"><input id="touchMode" type="checkbox"> Touch buttons</label>
             <label class="sensitivity">Aim sensitivity <input id="sensitivity" type="range" min="0.04" max="0.4" step="0.01" value="0.15"><output id="sensitivityValue">0.15</output></label>
@@ -48,10 +48,11 @@
         <nav class="setup-links" aria-label="Project links"><a href="https://github.com/alecu/virtuality-emulator">Source</a><a href="NOTICE.txt">Licenses</a><button id="diagnostics" class="quiet" hidden>Save diagnostics</button></nav>
       </div>
     </section>
+    <button id="motionToggle" aria-pressed="false" data-state="off">Motion: off</button>
     <div id="touchControls" aria-label="Touch game controls"><button id="walk" aria-label="Hold to walk">Walk</button><button id="aimReset" aria-label="Recenter aim">Recenter</button><button id="fire">Fire</button></div>
     <div id="loading" hidden><div class="spinner" aria-hidden="true"></div><p id="loadingText" role="status">Starting…</p></div>
   </main>
   <footer><span id="state">DACTYL NIGHTMARE</span><span id="fps"></span><button id="sound" hidden>Enable sound</button><button id="pause" hidden>Pause</button></footer>
-  <script type="module" src="app.js?v=20261130-ui1"></script>
+  <script type="module" src="app.js?v=20261225-motion1"></script>
 </body>
 </html>

@@ -35,3 +35,10 @@ body:not(.playing) header .edition { display: none; }
   #setup h1 { font-size: 2rem; }
   #setup .intro { margin-bottom: 1rem; }
 }
+
+/* Motion switch over the game view; notices sit below it. */
+#motionToggle { position: absolute; z-index: 2; display: none; top: .5rem; right: max(.5rem, env(safe-area-inset-right)); padding: .4rem .8rem; border-radius: 2rem; background: #182e3ce8; border-color: #648393; font-size: .8rem; font-weight: 650; touch-action: manipulation; }
+body.playing.touch #motionToggle { display: block; }
+#motionToggle[data-state=on] { background: var(--mint); border-color: var(--mint); color: #112820; }
+#motionToggle[data-state=unavailable] { border-color: #e9b382; color: #f0c4b2; }
+body.playing.touch #hint { top: 3.75rem; border-radius: 1rem; }

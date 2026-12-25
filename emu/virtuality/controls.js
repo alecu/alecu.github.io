@@ -1,4 +1,5 @@
-import {Rig, MotionAim} from './rig.js';
+import {Rig, MotionAim} from './rig.js?v=20261225-motion1';
+import {MotionSensors} from './motion.js?v=20261225-motion1';
 // Independent pointers let players hold Walk and Fire at the same time.
 export class HoldButton {
   constructor(button, active, changed) {
@@ -25,7 +26,7 @@ export class Controls {
     this.canvas = canvas; this.send = send; this.active = active; this.inform = inform;
     this.rig = new Rig(); this.motion = new MotionAim(this.rig);
     this.keys = new Set(); this.pulses = new Set();
-    this.motionEnabled = false; this.absolute = false; this.drag = null;
+    this.drag = null;
     this.coarse = matchMedia('(pointer:coarse)').matches;
     document.body.classList.toggle('touch', this.coarse);
     canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -59,21 +60,13 @@ export class Controls {
     this.walk=new HoldButton(document.getElementById('walk'),active,force=>this.changed(force));
     this.fire=new HoldButton(document.getElementById('fire'),active,force=>this.changed(force));
     for(const id of ['recenter','aimReset'])document.getElementById(id).addEventListener('click',()=>this.recenter());
-    document.getElementById('motion').addEventListener('click',()=>this.toggleMotion());
+    for(const id of ['motion','motionToggle'])document.getElementById(id).addEventListener('click',()=>this.toggleMotion());
     document.getElementById('sensitivity').addEventListener('input',e=>{
       this.rig.sensitivity=Number(e.target.value);document.getElementById('sensitivityValue').value=this.rig.sensitivity.toFixed(2);
     });
-    this.orientation = e => {
-      if(!this.motionEnabled)return;
-      if(e.type==='deviceorientationabsolute')this.absolute=true;
-      if(this.absolute && e.type!=='deviceorientationabsolute')return;
-      if(this.motion.update(e.alpha,e.beta,e.gamma)){
-        document.getElementById('motionStatus').textContent='Motion aim on. Point the phone to look; Recenter sets your forward direction.';
-        this.changed();
-      }
-    };
+    this.sensors=new MotionSensors(this.motion,{changed:(state,problem)=>this.showMotion(state,problem),moved:()=>this.changed()});
   }
-  look(dx,dy){this.rig.look(dx,dy);if(this.motionEnabled)this.motion.rebase();this.changed();}
+  look(dx,dy){this.rig.look(dx,dy);if(this.sensors.state==='on')this.motion.rebase();this.changed();}
   recenter(){this.motion.recenter();this.changed();this.inform('Aim recentered.');}
   changed(force=false){
     let bits=0;
@@ -87,18 +80,31 @@ export class Controls {
   }
   release(){this.keys.clear();this.walk.clear();this.fire.clear();this.pulses.clear();this.drag=null;this.changed(true);}
   pulse(name,duration=160){this.pulses.add(name);this.changed();setTimeout(()=>{this.pulses.delete(name);this.changed();},duration);}
-  async toggleMotion(){
-    if(this.motionEnabled){this.motionEnabled=false;window.removeEventListener('deviceorientation',this.orientation);window.removeEventListener('deviceorientationabsolute',this.orientation);document.getElementById('motion').textContent='Enable motion aim';document.getElementById('motionStatus').textContent='Motion aim off. Drag the view to aim.';return;}
-    const status=document.getElementById('motionStatus');
-    if(!window.DeviceOrientationEvent){status.textContent='Motion sensors are unavailable here. Drag the view to aim.';return;}
-    try{
-      if(typeof DeviceOrientationEvent.requestPermission==='function' && await DeviceOrientationEvent.requestPermission()!=='granted'){
-        status.textContent='Motion permission was declined. Drag the view to aim, or enable motion in browser settings.';return;
-      }
-      this.motionEnabled=true;this.absolute=false;this.motion.reference=null;this.motion.latest=null;
-      window.addEventListener('deviceorientation',this.orientation);window.addEventListener('deviceorientationabsolute',this.orientation);
-      document.getElementById('motion').textContent='Motion aim on';status.textContent='Hold the phone facing forward. Waiting for motion sensors…';
-      setTimeout(()=>{if(this.motionEnabled&&!this.motion.latest)status.textContent='No sensor data received. You can still drag the view to aim.';},3000);
-    }catch{status.textContent='Motion could not be enabled. Drag the view to aim.';}
+  toggleMotion(){
+    // Repeat the reason at once; the retry then takes a few seconds.
+    if(this.sensors.problem)this.inform(this.sensors.problem,15000);
+    this.sensors.toggle();
+  }
+  // Runs from the Play tap. Motion is on by default on touch devices, unless
+  // the player has turned it off.
+  autoMotion(){if(this.coarse&&this.sensors.wanted&&['off','unavailable'].includes(this.sensors.state))this.sensors.enable();}
+  // The phone has usually moved during loading: start facing forward.
+  begin(){
+    if(this.sensors.state==='on')this.motion.recenter();
+    this.changed();
+    if(this.coarse&&this.sensors.problem)this.inform(this.sensors.problem,15000);
+    else this.inform(!this.coarse?'Click to aim · W walk · Space fire':this.sensors.state==='on'?'Move the phone or drag to aim · Hold Walk · Tap Fire':'Drag to aim · Hold Walk · Tap Fire');
+  }
+  showMotion(state,problem){
+    const label={off:'off',starting:'starting…',on:'on',unavailable:'unavailable'}[state];
+    const toggle=document.getElementById('motionToggle');
+    toggle.textContent='Motion: '+label;toggle.dataset.state=state;
+    document.getElementById('motion').textContent='Motion aim: '+label;
+    for(const id of ['motion','motionToggle'])document.getElementById(id).setAttribute('aria-pressed',String(state==='on'));
+    document.getElementById('motionStatus').textContent=problem||{off:'Drag the view to aim.',starting:'Waiting for the motion sensors…',on:'Point the phone to look. Recenter sets your forward direction.'}[state];
+    if(problem)this.inform(problem,15000);
+    // Replace any earlier reason still on screen.
+    else if(this.active()&&state==='on')this.inform('Motion aim on. Point the phone to look.');
+    else if(this.active()&&state==='off')this.inform('Motion aim off. Drag the view to aim.');
   }
 }
