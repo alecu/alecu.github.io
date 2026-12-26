@@ -1,4 +1,4 @@
-import {ShiftTracker} from './image-shift.js?v=20261225-cam2';
+import {ShiftTracker} from './image-shift.js?v=20261226-hand1';
 const degrees=180/Math.PI,DRAG='Drag the view to aim instead.';
 // Typical phone main camera: about 65 degrees along the picture's long side.
 const FIELD=65;
