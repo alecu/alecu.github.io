@@ -1,17 +1,19 @@
-import {AudioOutput} from './audio-output.js?v=20261227-ui2';
-import {hostedAssets} from './asset-config.js?v=20261227-ui2';
-import {hostedMedia} from './hosted-media.js?v=20261227-ui2';
-import {describeError} from './errors.js?v=20261227-ui2';
-import {Engine} from './engine.js?v=20261227-ui2';
-import {Controls} from './controls.js?v=20261227-ui2';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261227-ui2';
-import {readLocalFile} from './media-input.js?v=20261227-ui2';
+import {AudioOutput} from './audio-output.js?v=20261227-ui3';
+import {hostedAssets} from './asset-config.js?v=20261227-ui3';
+import {hostedMedia} from './hosted-media.js?v=20261227-ui3';
+import {describeError} from './errors.js?v=20261227-ui3';
+import {Engine} from './engine.js?v=20261227-ui3';
+import {Controls} from './controls.js?v=20261227-ui3';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261227-ui3';
+import {readLocalFile} from './media-input.js?v=20261227-ui3';
 import {RoomClient} from './room-client.js';
-import {ScreenAwake} from './screen-awake.js?v=20261227-ui2';
+import {ScreenAwake} from './screen-awake.js?v=20261227-ui3';
 import {relayBase} from './relay-config.js';
-import {cameraTest} from './features.js?v=20261227-ui2';
-import {installCameraPanel} from './camera-panel.js?v=20261227-ui2';
-import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261227-ui2';
+import {cameraTest} from './features.js?v=20261227-ui3';
+import {installCameraPanel} from './camera-panel.js?v=20261227-ui3';
+import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261227-ui3';
+import {qrSVG} from './qr.js?v=20261227-ui3';
+import {inviteURL,wantsMultiplayer} from './share.js?v=20261227-ui3';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer;
 const screenAwake=new ScreenAwake();
@@ -151,7 +153,7 @@ $('newName').addEventListener('click',()=>{let name;do name=randomName();while(n
 // height, Walk and Fire sit in side rails and the bar controls move to the menu.
 document.body.classList.toggle('no-fullscreen',!document.fullscreenEnabled);
 function dock(compact){
-  const moves=[['fullscreen',document.querySelector('.rail-top')],['state',$('gameStatus')],['connectionStatus',$('gameStatus')],['fps',$('gameStatus')],
+  const moves=[['share',document.querySelector('.rail-top')],['fullscreen',document.querySelector('.rail-top')],['state',$('gameStatus')],['connectionStatus',$('gameStatus')],['fps',$('gameStatus')],
     ...['sound','pause','leaveGame','endPreview'].map(id=>[id,$('gameActions')])];
   for(const [id,target] of moves){
     const element=$(id);if(!element)continue;
@@ -165,3 +167,25 @@ function layout(){
   document.body.classList.toggle('compact',compact);dock(compact);
 }
 shortLandscape.addEventListener('change',()=>fit());
+
+// Invite: a QR code of this page in multiplayer mode, the link, and the system share sheet.
+let invite='';
+$('share').addEventListener('click',()=>{
+  invite=inviteURL(location.href);
+  $('shareCode').innerHTML=qrSVG(invite); // markup built only from numbers
+  $('shareLink').textContent=invite;$('shareSystem').hidden=!navigator.share;$('shareStatus').textContent='';
+  if(document.pointerLockElement)document.exitPointerLock();
+  $('shareDialog').showModal();
+});
+$('shareSystem').addEventListener('click',async()=>{
+  try{await navigator.share({title:document.title,text:'Play Virtuality Dactyl Nightmare with me: open the link and join the multiplayer wait-list.',url:invite});}
+  catch(error){if(error.name!=='AbortError')$('shareStatus').textContent='Sharing did not work here. Copy the link instead.';}
+});
+$('copyLink').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(invite);$('shareStatus').textContent='Link copied.';}
+  catch{getSelection().selectAllChildren($('shareLink'));$('shareStatus').textContent='Select the link and copy it.';}
+});
+$('closeShare').addEventListener('click',()=>$('shareDialog').close());
+$('shareDialog').addEventListener('click',event=>{if(event.target===$('shareDialog'))$('shareDialog').close();});
+// A shared link opens with the multiplayer room selected.
+if(wantsMultiplayer(location.search))chooseMode(true);

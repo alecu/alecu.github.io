@@ -7,11 +7,11 @@
   <meta name="description" content="Play original Virtuality Dactyl Nightmare in your browser with mouse or phone motion controls.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261227-ui2">
+  <link rel="stylesheet" href="style.css?v=20261227-ui3">
   <title>Virtuality · Dactyl Nightmare</title>
 </head>
 <body>
-  <header><a class="brand" href="/projects/restorations/" aria-label="Back to restorations">V<span>IRTUALITY</span></a><span class="edition">DACTYL NIGHTMARE / 1991</span><button id="menu" aria-controls="setup" aria-expanded="true" hidden>Controls</button><button id="fullscreen" aria-label="Full screen">Full screen</button></header>
+  <header><a class="brand" href="/projects/restorations/" aria-label="Back to restorations">V<span>IRTUALITY</span></a><span class="edition">DACTYL NIGHTMARE / 1991</span><button id="menu" aria-controls="setup" aria-expanded="true" hidden>Controls</button><button id="share" aria-label="Invite players" title="Invite players" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M8.6 10.5 15.4 6.5M8.6 13.5l6.8 4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></svg></button><button id="fullscreen" aria-label="Full screen">Full screen</button></header>
   <main id="stage">
     <canvas id="game" width="416" height="280" tabindex="-1" aria-hidden="true" aria-label="Dactyl Nightmare game. Click for mouse look; W walks, Space fires, Escape releases."></canvas>
     <div id="hint" role="status" hidden></div>
@@ -79,9 +79,21 @@
       <div class="rail rail-left"><button id="aimReset" aria-label="Recenter aim">Recenter</button><button id="walk" aria-label="Hold to walk">Walk</button></div>
       <div class="rail rail-right"><div class="rail-top"><button id="railMenu" aria-label="Menu" title="Menu" aria-controls="setup"><svg aria-hidden="true" viewBox="0 0 20 16" width="20" height="16"><rect width="20" height="2.5" rx="1.2"/><rect y="6.75" width="20" height="2.5" rx="1.2"/><rect y="13.5" width="20" height="2.5" rx="1.2"/></svg></button></div><div class="coin-buttons"><button id="railCredit" aria-label="Insert a credit">Credit</button><button id="railStart" aria-label="Press start">Start</button></div><button id="fire">Fire</button></div>
     </div>
+    <dialog id="shareDialog" aria-labelledby="shareTitle">
+      <div class="share-body">
+        <div id="shareCode" class="share-code" role="img" aria-label="QR code of the invite link"></div>
+        <div class="share-side">
+          <h2 id="shareTitle">Invite players</h2>
+          <p class="share-note">Scan the code with another phone. The game opens in multiplayer mode; join the wait-list there.</p>
+          <p id="shareLink" class="share-link"></p>
+          <div class="share-actions"><button id="shareSystem" class="primary">Share link…</button><button id="copyLink">Copy link</button><button id="closeShare">Close</button></div>
+          <p id="shareStatus" class="share-note" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </dialog>
     <div id="loading" hidden><div class="spinner" aria-hidden="true"></div><p id="loadingText" role="status">Starting…</p></div>
   </main>
   <footer><span id="state">DACTYL NIGHTMARE</span><span id="connectionStatus" role="status" aria-live="polite"></span><span id="fps"></span><button id="leaveGame" hidden>Leave round</button><button id="sound" hidden>Enable sound</button><button id="pause" hidden>Pause</button></footer>
-  <script type="module" src="app.js?v=20261227-ui2"></script>
+  <script type="module" src="app.js?v=20261227-ui3"></script>
 </body>
 </html>

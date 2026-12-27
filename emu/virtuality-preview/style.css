@@ -112,14 +112,14 @@ body.compact .game-bar { display: block; margin: 0 0 1rem; padding-bottom: 1rem;
 body.compact header, body.compact footer { display: none !important; }
 body.compact #touchControls { top: 0; bottom: 0; left: 0; right: 0; align-items: stretch; padding: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); }
 body.compact #touchControls .rail { width: clamp(84px, 14vw, 124px); display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: .5rem; }
-body.compact #touchControls .rail-right .rail-top { margin-bottom: auto; display: flex; gap: .4rem; }
+body.compact #touchControls .rail-right .rail-top { margin-bottom: auto; display: flex; gap: .3rem; }
 body.compact #touchControls .rail-top button { flex: 1 1 0; }
 body.compact #touchControls .coin-buttons { flex-direction: column; gap: .5rem; }
 body.compact #touchControls .coin-buttons button { min-height: 36px; font-size: .78rem; }
 body.compact #touchControls button { min-width: 0; width: 100%; }
 body.compact #touchControls #walk, body.compact #touchControls #fire { min-height: min(44vh, 150px); border-radius: 1.1rem; font-size: 1rem; }
 body.compact #touchControls #aimReset { min-height: 40px; font-size: .8rem; }
-body.compact #railMenu, body.compact .rail #fullscreen { display: block; min-height: 40px; padding: .3rem .5rem; font-size: .8rem; background: #182e3ce8; border-color: #648393; }
+body.compact #railMenu, body.compact .rail #share, body.compact .rail #fullscreen { display: block; min-height: 40px; padding: .3rem 0; font-size: .8rem; background: #182e3ce8; border-color: #648393; }
 body.compact .rail #fullscreen { font-size: 0; }
 body.compact .rail #fullscreen::after { content: '⛶'; font-size: 1.2rem; }
 body.compact.no-fullscreen .rail #fullscreen { display: none; }
@@ -136,7 +136,6 @@ body.compact #setup { padding: max(.75rem, env(safe-area-inset-top)) max(1.25rem
 #touchControls .coin-buttons { display: flex; gap: .4rem; }
 #touchControls .coin-buttons button { flex: 1 1 0; width: auto; min-width: 0; min-height: 40px; padding: .3rem .4rem; font-size: .78rem; font-weight: 700; opacity: .9; }
 body.multiplayer #touchControls .coin-buttons { display: none; }
-#railMenu svg { display: block; margin: auto; fill: currentColor; }
 @media (orientation: portrait) {
   #touchControls .rail-left { gap: .6rem; }
   #touchControls .rail #walk, #touchControls .rail #fire { width: min(30vw, 170px); }
@@ -144,3 +143,25 @@ body.multiplayer #touchControls .coin-buttons { display: none; }
 }
 
 .game-status > :empty { display: none; }
+
+/* Share: an invite link with a large QR code for phones nearby. */
+#share svg, #railMenu svg { display: block; margin: auto; fill: currentColor; }
+header #share { margin-left: auto; padding: .6rem; }
+header #menu:not([hidden]) + #share { margin-left: 0; }
+#shareDialog { width: min(92vw, 760px); max-width: none; max-height: 94vh; padding: 0; border: 1px solid var(--line); border-radius: .8rem; background: #101b24; color: inherit; }
+#shareDialog::backdrop { background: #000c; }
+.share-body { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 1.25rem; }
+.share-code { width: min(78vw, 56vh, 440px); aspect-ratio: 1; flex: none; border-radius: .4rem; overflow: hidden; background: #fff; }
+.share-code svg { display: block; width: 100%; height: 100%; }
+.share-side { width: 100%; max-width: 440px; }
+#shareDialog h2 { margin: 0 0 .4rem; font-size: 1.3rem; }
+.share-note { margin: 0 0 .75rem; color: var(--muted); font-size: .9rem; line-height: 1.45; }
+.share-note:empty { display: none; }
+.share-link { margin: 0 0 1rem; font-size: .85rem; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; color: #d1e2e8; }
+.share-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.share-actions .primary { flex: 1 1 100%; margin: 0; }
+.share-actions button:not(.primary) { flex: 1; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .share-body { flex-direction: row; padding: 1rem; }
+  .share-code { width: min(calc(94vh - 2rem - 2px), 48vw); }
+}
