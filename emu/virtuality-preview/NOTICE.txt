@@ -1,0 +1,31 @@
+Virtuality browser frontend
+
+PUAE / UAE and browser debug/frontend glue: GPL version 2.
+Upstream host: grahambates/vscode-puae-debugger
+  4c97060b604c3b559fec618050e6ed468bdeb302
+Upstream core: grahambates/libretro-uae
+  08b05d8f15702b183a88a4cf8e0782e4cf4a98e3
+License: core/COPYING-PUAE.txt
+Corresponding browser core source: virtuality-source.tar.gz
+
+The source archive contains the pinned core, frontend build sources, integration
+patches, local board/serial headers, TypeScript runtime and Python reference HLE.
+Build instructions: web/README.md inside the archive.
+Additional upstream component notices are retained in that source distribution.
+
+The read-only TypeScript filesystem reader follows the Amiga filesystem layout
+and extraction behavior of amitools 0.8.1 by Christian Vogelgsang:
+GPL-2.0-or-later.
+https://github.com/cnvogelg/amitools
+No Python interpreter, Pyodide or amitools runtime is shipped or executed by
+this player. TypeScript 5.9.3 is used only to build the JavaScript modules.
+
+Virtuality frontend and board integration modifications by alecu / contributors,
+2026, distributed under GPL version 2. No warranty.
+
+This deployment may include assets.bin, an AES-GCM encrypted, compressed ZIP
+containing original Kickstart/game media. Those media retain their original
+copyrights and are not licensed under the emulator's GPL. They are excluded
+from the corresponding-source archive. Decryption and extraction occur on the
+client. The key is derived from scrambled public material: this is reversible
+obfuscation, not access control. Local file selection is also supported.
