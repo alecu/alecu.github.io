@@ -19,7 +19,7 @@ function checksum(block, longs = block.length / 4) {
         sum = (sum + word(block, i)) >>> 0;
     check(sum === 0, "invalid disk block checksum");
 }
-export async function extractMedia(disk, startup) {
+export async function extractMedia(disk, startup, network = false) {
     check((await sha256(disk)) === HDF_SHA256, "This build needs the supported virtuality.hdf disk image");
     const rawBlock = (index) => {
         check(Number.isInteger(index) && index >= 0 && (index + 1) * 512 <= disk.length, "disk block outside supplied image");
@@ -131,7 +131,8 @@ export async function extractMedia(disk, startup) {
                 }
                 else {
                     check(type === 0xfffffffd, "unsupported filesystem entry type");
-                    if (volume === "Work" || /^(c|libs)\//i.test(target)) {
+                    if (volume === "Work" || /^(c|libs)\//i.test(target) ||
+                        (network && target.toLowerCase() === "devs/swiftnet.device")) {
                         const lower = target.toLowerCase();
                         if (!files.has(lower))
                             files.set(lower, { name: target, data: fileData(entry) });
@@ -140,6 +141,11 @@ export async function extractMedia(disk, startup) {
             }
         }
         walk(root, "", true);
+    }
+    if (network) {
+        const driver = files.get("devs/swiftnet.device");
+        check(driver && (await sha256(driver.data)) ===
+            "aa4204982b8fe5bc04bc90eac941214473c22f404c1e3bb51770a912b11161a5", "original SwiftNet driver identity differs");
     }
     for (const [name, expected] of [
         ["nightmare/nm1.29/nm/nm", HOST_SHA256],

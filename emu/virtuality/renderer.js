@@ -37,13 +37,14 @@ export class Renderer{
     this.textured=gl.getUniformLocation(this.program,'textured');
     gl.uniform2f(gl.getUniformLocation(this.program,'scale'),-2/416,-2/280);gl.uniform1i(gl.getUniformLocation(this.program,'image'),0);
     gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.disable(gl.DITHER);
-    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.lost=true;});
+    this.contextLost=e=>{e.preventDefault();this.lost=true;};canvas.addEventListener('webglcontextlost',this.contextLost);
   }
   async texture(command){
     const key=JSON.stringify([command.source_physical_hex,command.channel_weights,command.channel_maxima,Boolean(command.transparent_zero)]);
     if(this.textures.has(key))return this.textures.get(key);
     const raw=Uint8Array.from(command.source_physical_hex.match(/../g),x=>parseInt(x,16));
     if(raw.length!==command.width*command.height*2||await digest(raw)!==command.source_physical_sha256)throw Error('Uploaded bitmap identity differs');
+    if(this.disposed)throw Error('Game display stopped');
     const rgba=new Uint8Array(command.width*command.height*4),[green,blue]=command.channel_weights;
     for(let i=0;i<raw.length;i+=2){const w=(raw[i]<<8)|raw[i+1],c=[w%green,Math.floor(w/green)%Math.floor(blue/green),Math.floor(w/blue)];c.forEach((v,j)=>rgba[i*2+j]=Math.round(v*255/command.channel_maxima[j]));rgba[i*2+3]=command.transparent_zero&&w===0?0:255;}
     const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
@@ -54,6 +55,7 @@ export class Renderer{
     this.textures.set(key,t);return t;
   }
   async draw(scene){
+    if(this.disposed)throw Error('Game display stopped');
     if(this.lost)throw Error('Graphics context was lost. Reload the game to continue.');
     if(scene.constants.width!==416||scene.constants.height!==280)throw Error('Unsupported source viewport');
     const gl=this.gl,counts={triangles:0,points:0,bitmapPixels:0};
@@ -63,7 +65,7 @@ export class Renderer{
     const flush=()=>{if(!data.length)return;gl.uniform1i(this.textured,0);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STREAM_DRAW);gl.drawArrays(mode,0,data.length/8);data=[];};
     for(const command of scene.commands){
       if(command.kind==='bitmap'){
-        flush();const texture=await this.texture(command);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(this.textured,1);
+        flush();const texture=await this.texture(command);if(this.disposed)throw Error('Game display stopped');gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(this.textured,1);
         const[x,y]=command.destination??[0,0],w=command.width,h=command.height;
         const quad=[[x,y,0,0],[x+w,y,1,0],[x+w,y+h,1,1],[x,y,0,0],[x+w,y+h,1,1],[x,y+h,0,1]];
         gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(quad.flatMap(([x,y,u,v])=>[x,y,1,1,1,1,u,v])),gl.STREAM_DRAW);gl.drawArrays(gl.TRIANGLES,0,6);counts.bitmapPixels+=command.pixel_count;continue;
@@ -75,5 +77,11 @@ export class Renderer{
     }
     flush();gl.finish();if(gl.getError()!==gl.NO_ERROR)throw Error('The GPU rejected a submitted frame');
     return counts;
+  }
+  dispose(){
+    if(this.disposed)return;this.disposed=true;
+    this.canvas.removeEventListener('webglcontextlost',this.contextLost);
+    for(const texture of this.textures.values())this.gl.deleteTexture(texture);this.textures.clear();
+    this.gl.deleteBuffer(this.buffer);this.gl.useProgram(null);this.gl.deleteProgram(this.program);
   }
 }

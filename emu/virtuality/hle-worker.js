@@ -1,7 +1,7 @@
 // TypeScript graphics/media runtime. No Python interpreter or external CDN.
-const errorsReady=import('./errors.js?v=20261226-hand1');
+const errorsReady=import('./errors.js?v=20261227-ui3');
 let board,modules;
-const version=new URL(self.location.href).searchParams.get('v')||'20261226-hand1';
+const version=new URL(self.location.href).searchParams.get('v')||'20261227-ui3';
 // Native WebCrypto hashes yield; process requests in their original order.
 let queue=Promise.resolve();
 self.onmessage=({data})=>{queue=queue.then(()=>handle(data));};
@@ -15,7 +15,17 @@ async function handle(data){
     }else if(data.type==='media'){
       stage='Reading your disk image';
       const response=await fetch('Startup-Sequence');if(!response.ok)throw Error('Could not download startup configuration');
-      const files=await modules[1].extractMedia(new Uint8Array(data.hdf),await response.text());
+      let startup=await response.text();
+      if(data.network){
+        if(!Number.isInteger(data.network.node)||data.network.node<1||data.network.node>4)throw Error('Invalid assigned pod');
+        if(startup.split('SetEnv nodeid su1\n').length!==2)throw Error('Startup identity configuration differs');
+        startup=startup.replace('SetEnv nodeid su1\n','SetEnv nodeid su'+data.network.node+'\n');
+        const seconds=data.network.gameSeconds??210;
+        if(!Number.isInteger(seconds)||seconds<1||seconds>210)throw Error('Invalid original round duration');
+        if(startup.split('t210 > Work:nm.log').length!==2)throw Error('Original duration option differs');
+        startup=startup.replace('t210 > Work:nm.log','t'+seconds+' > Work:nm.log');
+      }
+      const files=await modules[1].extractMedia(new Uint8Array(data.hdf),startup,Boolean(data.network));
       result=modules[1].storedZip(files).buffer;
       self.postMessage({type:'reply',request:data.request,result},[result]);return;
     }else if(data.type==='board'){

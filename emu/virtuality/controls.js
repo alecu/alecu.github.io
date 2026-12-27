@@ -1,5 +1,5 @@
-import {Rig, MotionAim} from './rig.js?v=20261226-hand1';
-import {MotionSensors,DRAG,cameraHelps} from './motion.js?v=20261226-hand1';
+import {Rig, MotionAim} from './rig.js?v=20261227-ui3';
+import {MotionSensors,DRAG,cameraHelps} from './motion.js?v=20261227-ui3';
 // Independent pointers let players hold Walk and Fire at the same time.
 export class HoldButton {
   constructor(button, active, changed) {
