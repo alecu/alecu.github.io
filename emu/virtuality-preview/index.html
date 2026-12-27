@@ -7,7 +7,7 @@
   <meta name="description" content="Play original Virtuality Dactyl Nightmare in your browser with mouse or phone motion controls.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261227-ui1">
+  <link rel="stylesheet" href="style.css?v=20261227-ui2">
   <title>Virtuality · Dactyl Nightmare</title>
 </head>
 <body>
@@ -77,11 +77,11 @@
     <button id="motionToggle" aria-pressed="false" data-state="off">Motion: off</button>
     <div id="touchControls" aria-label="Touch game controls">
       <div class="rail rail-left"><button id="aimReset" aria-label="Recenter aim">Recenter</button><button id="walk" aria-label="Hold to walk">Walk</button></div>
-      <div class="rail rail-right"><div class="rail-top"><button id="railMenu" aria-label="Menu" aria-controls="setup">Menu</button></div><button id="fire">Fire</button></div>
+      <div class="rail rail-right"><div class="rail-top"><button id="railMenu" aria-label="Menu" title="Menu" aria-controls="setup"><svg aria-hidden="true" viewBox="0 0 20 16" width="20" height="16"><rect width="20" height="2.5" rx="1.2"/><rect y="6.75" width="20" height="2.5" rx="1.2"/><rect y="13.5" width="20" height="2.5" rx="1.2"/></svg></button></div><div class="coin-buttons"><button id="railCredit" aria-label="Insert a credit">Credit</button><button id="railStart" aria-label="Press start">Start</button></div><button id="fire">Fire</button></div>
     </div>
     <div id="loading" hidden><div class="spinner" aria-hidden="true"></div><p id="loadingText" role="status">Starting…</p></div>
   </main>
   <footer><span id="state">DACTYL NIGHTMARE</span><span id="connectionStatus" role="status" aria-live="polite"></span><span id="fps"></span><button id="leaveGame" hidden>Leave round</button><button id="sound" hidden>Enable sound</button><button id="pause" hidden>Pause</button></footer>
-  <script type="module" src="app.js?v=20261227-ui1"></script>
+  <script type="module" src="app.js?v=20261227-ui2"></script>
 </body>
 </html>
