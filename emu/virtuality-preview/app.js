@@ -1,27 +1,32 @@
-import {AudioOutput} from './audio-output.js?v=20261226-rtc6';
-import {hostedAssets} from './asset-config.js?v=20261226-rtc6';
-import {hostedMedia} from './hosted-media.js?v=20261226-rtc6';
-import {describeError} from './errors.js?v=20261226-rtc6';
-import {Engine} from './engine.js?v=20261226-rtc6';
-import {Controls} from './controls.js?v=20261226-rtc6';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261226-rtc6';
-import {readLocalFile} from './media-input.js?v=20261226-rtc6';
+import {AudioOutput} from './audio-output.js?v=20261227-merge1';
+import {hostedAssets} from './asset-config.js?v=20261227-merge1';
+import {hostedMedia} from './hosted-media.js?v=20261227-merge1';
+import {describeError} from './errors.js?v=20261227-merge1';
+import {Engine} from './engine.js?v=20261227-merge1';
+import {Controls} from './controls.js?v=20261227-merge1';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261227-merge1';
+import {readLocalFile} from './media-input.js?v=20261227-merge1';
 import {RoomClient} from './room-client.js';
-import {ScreenAwake} from './screen-awake.js?v=20261226-rtc6';
+import {ScreenAwake} from './screen-awake.js?v=20261227-merge1';
 import {relayBase} from './relay-config.js';
+import {cameraTest} from './features.js?v=20261227-merge1';
+import {installCameraPanel} from './camera-panel.js?v=20261227-merge1';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer;
 const screenAwake=new ScreenAwake();
 let multiplayer=false,bootSequence=0,activeLease=null,lastGeneration=null,roomClockOffset=0;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
-const inform=text=>{$('hint').textContent=text;$('hint').hidden=false;clearTimeout(noticeTimer);if(playing)noticeTimer=setTimeout(()=>$('hint').hidden=true,5000);};
+const inform=(text,duration=5000)=>{$('hint').textContent=text;$('hint').hidden=false;clearTimeout(noticeTimer);if(playing)noticeTimer=setTimeout(()=>$('hint').hidden=true,duration);};
 function panel(show){$('setup').hidden=!show;canvas.tabIndex=show?-1:0;canvas.setAttribute('aria-hidden',String(show));$('menu').setAttribute('aria-expanded',String(show));$('menu').textContent=show?'Close':'Controls';}
 function update(){if(disk)$('diskName').textContent=disk.name??'Saved virtuality.hdf';if(rom)$('romName').textContent=rom.name??'Saved A3000 Kickstart';$('start').disabled=loading||(!(disk&&rom)&&!hostedAssets);$('start').textContent=playing?'Restart game':(disk&&rom)||hostedAssets?'Play':'Choose game files';$('start').hidden=multiplayer;$('room').hidden=!multiplayer;$('menu').hidden=!playing;$('credit').hidden=!playing||multiplayer;$('pause').hidden=!playing||multiplayer;$('leaveGame').hidden=!playing||!activeLease;}
 const controls=new Controls(canvas,state=>engine?.input(state),()=>playing&&!engine?.paused,inform);
 $('touchMode').checked=controls.coarse;
 $('directConnections').addEventListener('change',e=>engine?.rtc?.setEnabled(e.target.checked));
-function describeControls(){$('quickControls').textContent=controls.coarse?'Drag to aim · Hold Walk · Tap Fire':'Mouse aim · W walk · Space fire';$('keyboardHelp').hidden=controls.coarse;}
+function describeControls(){$('quickControls').textContent=controls.coarse?'Move the phone or drag to aim · Hold Walk · Tap Fire':'Mouse aim · W walk · Space fire';$('keyboardHelp').hidden=controls.coarse;}
 describeControls();
+controls.cameraTest=cameraTest;
+controls.camera=installCameraPanel({stage:$('stage'),controls,inform,test:cameraTest,game:()=>({fps:frameTimes.length>2?(frameTimes.length-1)*1000/(performance.now()-frameTimes[0]):null,heartbeat:engine?.heartbeat})});
+if(cameraTest){document.querySelector('.eyebrow').textContent='Camera aiming test';$('quickControls').textContent='Press Play, then tap Use camera and turn the phone to aim. Camera pictures stay on this device.';}
 $('touchMode').addEventListener('change',e=>{controls.release();controls.coarse=e.target.checked;document.body.classList.toggle('touch',controls.coarse);describeControls();fit();});
 window.virtualityApp={get engine(){return engine;},controls,get playing(){return playing;},get room(){return room;}};
 function error(problem){screenAwake.release();const wasPlaying=playing;loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);const info=describeError(problem);status((wasPlaying?'Game stopped: ':'Could not start: ')+info.summary);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||info.details;update();console.error(problem);}
@@ -34,7 +39,7 @@ async function startGame(network=null){
     room.command('telemetry',{telemetry:{kind:'screen-awake',held}});
     if(!held)inform('Keep your screen awake while joining and playing.');
   });
-  controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];status('Starting…');$('loading').hidden=false;update();
+  controls.autoMotion();controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];status('Starting…');$('loading').hidden=false;update();
   try{
     audio=new AudioOutput(info=>{canvas.dataset.audio=JSON.stringify(info);$('sound').textContent=info.error||(!info.paused&&info.state!=='running')?'Enable sound':info.muted?'Unmute':'Mute';$('sound').setAttribute('aria-pressed',String(info.muted));});
     $('sound').hidden=false;try{await audio.start();}catch(problem){inform('Sound unavailable: '+problem.message);}
@@ -61,7 +66,7 @@ async function startGame(network=null){
       else if(event.type==='telemetry')room.command('telemetry',{telemetry:event.telemetry});
       else if(event.type==='round-closed')stopRound(event.reason||'Round complete. Join the wait-list to play again.');
     },frame:()=>{
-      if(!playing){playing=true;loading=false;status('Running');$('loading').hidden=true;panel(false);document.body.classList.add('playing');update();fit();inform(network?'Waiting for all pods to load…':controls.coarse?'Drag to aim · Hold Walk · Tap Fire':'Click to aim · W walk · Space fire');controls.changed();}
+      if(!playing){playing=true;loading=false;status('Running');$('loading').hidden=true;panel(false);document.body.classList.add('playing');update();fit();controls.begin();if(network)inform('Waiting for all pods to load…');}
       const now=performance.now();frameTimes.push(now);while(frameTimes[0]<now-2000)frameTimes.shift();if(frameTimes.length>2)$('fps').textContent=((frameTimes.length-1)*1000/(now-frameTimes[0])).toFixed(1)+' FPS';
     }});
     await engine.start(hdf,romBytes,network);
@@ -87,7 +92,7 @@ $('diagnostics').addEventListener('click',async()=>{
   try{const report=await engine.diagnostics();const url=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='virtuality-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(problem){inform(problem.message);}
 });
 function stopRound(reason){
-  ++bootSequence;screenAwake.release();controls.release();engine?.stop();audio?.close();activeLease=null;playing=loading=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);$('state').textContent='DACTYL NIGHTMARE';$('fps').textContent='';status(reason);update();
+  ++bootSequence;screenAwake.release();if(controls.camera?.active)controls.camera.stop();controls.release();engine?.stop();audio?.close();activeLease=null;playing=loading=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);$('state').textContent='DACTYL NIGHTMARE';$('fps').textContent='';status(reason);update();
 }
 const podColors={red:'#ed6865',yellow:'#ead271',blue:'#6caff0',orange:'#eda069'};
 function showRoom(snapshot,own){
@@ -123,5 +128,5 @@ $('soloMode').addEventListener('click',()=>chooseMode(false));$('multiMode').add
 $('joinRoom').addEventListener('click',async()=>{try{if(!(disk&&rom)&&!hostedAssets){$('localFiles').open=true;throw Error('Choose game files before joining.');}await room.join($('displayName').value);}catch(e){$('roomStatus').textContent=e.message;}});
 $('readyRoom').addEventListener('click',()=>{try{if(activeLease)return;activeLease=room.network();room.command('ready');startGame(activeLease);}catch(e){$('roomStatus').textContent=e.message;}});
 for(const id of ['leaveRoom','leaveGame'])$(id).addEventListener('click',()=>{room.leave();if(activeLease)stopRound('You left the round.');});
-window.addEventListener('pagehide',()=>{screenAwake.release();controls.release();engine?.stop();room.close();});
+window.addEventListener('pagehide',()=>{screenAwake.release();if(controls.camera?.active)controls.camera.stop();controls.release();engine?.stop();room.close();});
 setInterval(()=>{const p=room.own?.pod;if(p?.state==='offered')$('readyRoom').textContent='Ready · '+Math.max(0,Math.ceil((p.deadline-performance.timeOrigin-performance.now()-roomClockOffset)/1000))+'s';},500);

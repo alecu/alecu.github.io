@@ -37,5 +37,27 @@ footer { flex-wrap: wrap; }
   #setup h1 { font-size: 2rem; }
   #setup .intro { margin-bottom: 1rem; }
 }
+
+/* Motion switch over the game view; notices sit below it. */
+#motionToggle { position: absolute; z-index: 2; display: none; top: .5rem; right: max(.5rem, env(safe-area-inset-right)); padding: .4rem .8rem; border-radius: 2rem; background: #182e3ce8; border-color: #648393; font-size: .8rem; font-weight: 650; touch-action: manipulation; }
+body.playing.touch #motionToggle { display: block; }
+#motionToggle[data-state=on] { background: var(--mint); border-color: var(--mint); color: #112820; }
+#motionToggle[data-state=unavailable] { border-color: #e9b382; color: #f0c4b2; }
+body.playing.touch #hint { top: 3.75rem; border-radius: 1rem; }
+
+/* Camera aiming, for phones without a gyroscope. */
+#cameraToggle { position: absolute; z-index: 2; display: none; top: .5rem; left: max(.5rem, env(safe-area-inset-left)); padding: .4rem .8rem; border-radius: 2rem; background: #182e3ce8; border-color: #648393; font-size: .8rem; font-weight: 650; }
+body.playing #cameraToggle { display: block; }
+#cameraToggle[data-state=on] { background: var(--mint); border-color: var(--mint); color: #112820; }
+#cameraToggle[data-state=unavailable] { border-color: #e9b382; color: #f0c4b2; }
+#cameraPanel { position: absolute; z-index: 1; top: 3.6rem; left: max(.5rem, env(safe-area-inset-left)); display: flex; gap: .5rem; padding: .4rem; border-radius: .5rem; background: #111a21c8; font-size: .68rem; }
+#cameraPanel.small > div { display: none; }
+#cameraPanel video { cursor: pointer; width: 56px; height: 72px; object-fit: contain; background: #000; }
+#cameraPanel pre { margin: 0 0 .2rem; font: inherit; line-height: 1.35; font-variant-numeric: tabular-nums; }
+#cameraPanel label { display: flex; align-items: center; gap: .3rem; }
+#cameraPanel input { width: 90px; accent-color: var(--mint); }
+#cameraPanel button { min-height: 32px; padding: .2rem .6rem; font-size: .7rem; }
+@media (orientation: portrait) { #cameraPanel { top: auto; bottom: 7rem; } }
+
 .play-mode{display:flex;gap:.5rem;margin:0 0 1rem}.play-mode button{flex:1;font-size:.85rem}.play-mode [aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
 .pods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin:.75rem 0 1rem}.pod{border:1px solid var(--line);border-top:4px solid var(--pod-color);border-radius:.4rem;padding:.65rem;min-width:0;background:#14222c}.pod strong,.pod span{display:block;overflow-wrap:anywhere}.pod strong{font-size:.9rem}.pod span{font-size:.8rem;color:var(--muted);margin-top:.3rem}.display-name{display:flex;flex-direction:column;gap:.4rem;font-size:.9rem}.display-name input{width:100%;border:1px solid var(--line);border-radius:.4rem;background:#0b151c;color:inherit;padding:.7rem}.room-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}.room-actions .primary{flex:1;min-width:170px;margin:0}.room-actions #leaveRoom{flex:none}#roomStatus,#waitList{font-size:.875rem;color:var(--muted)}#roomStatus{margin:.75rem 0}#waitList{padding-left:1.5rem}#state{overflow-wrap:anywhere}body.multiplayer #credit,body.multiplayer #pause{display:none!important}
