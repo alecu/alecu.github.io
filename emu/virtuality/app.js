@@ -1,22 +1,28 @@
-import {AudioOutput} from './audio-output.js?v=20261227-ui4';
-import {hostedAssets} from './asset-config.js?v=20261227-ui4';
-import {hostedMedia} from './hosted-media.js?v=20261227-ui4';
-import {describeError} from './errors.js?v=20261227-ui4';
-import {Engine} from './engine.js?v=20261227-ui4';
-import {Controls} from './controls.js?v=20261227-ui4';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261227-ui4';
-import {readLocalFile} from './media-input.js?v=20261227-ui4';
+import {AudioOutput} from './audio-output.js?v=20261228-pods1';
+import {hostedAssets} from './asset-config.js?v=20261228-pods1';
+import {hostedMedia} from './hosted-media.js?v=20261228-pods1';
+import {describeError} from './errors.js?v=20261228-pods1';
+import {Engine} from './engine.js?v=20261228-pods1';
+import {Controls} from './controls.js?v=20261228-pods1';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261228-pods1';
+import {readLocalFile} from './media-input.js?v=20261228-pods1';
 import {RoomClient} from './room-client.js';
-import {ScreenAwake} from './screen-awake.js?v=20261227-ui4';
+import {ScreenAwake} from './screen-awake.js?v=20261228-pods1';
 import {relayBase} from './relay-config.js';
-import {cameraTest} from './features.js?v=20261227-ui4';
-import {installCameraPanel} from './camera-panel.js?v=20261227-ui4';
-import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261227-ui4';
-import {qrSVG} from './qr.js?v=20261227-ui4';
-import {inviteURL,playMode} from './share.js?v=20261227-ui4';
+import {cameraTest} from './features.js?v=20261228-pods1';
+import {installCameraPanel} from './camera-panel.js?v=20261228-pods1';
+import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261228-pods1';
+import {qrSVG} from './qr.js?v=20261228-pods1';
+import {inviteURL,playMode} from './share.js?v=20261228-pods1';
+import {PodScene} from './pod-scene.js?v=20261228-pods1';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer;
 const screenAwake=new ScreenAwake();
+const podColors={red:'#ed6865',yellow:'#ead271',blue:'#6caff0',orange:'#eda069'};
+// The 3-D room: all four pods, then the player's pod, then into its headset once the game draws.
+const podScene=PodScene.create($('podScene'),{box:$('podSceneBox'),stage:$('stage'),game:canvas});
+document.body.classList.toggle('no-pod-scene',!podScene);
+podScene?.setRoom(Object.keys(podColors).map((color,i)=>({node:i+1,color:podColors[color],taken:false,state:'available'})),null);
 let multiplayer=true,bootSequence=0,activeLease=null,lastGeneration=null,roomClockOffset=0;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
 const inform=(text,duration=5000)=>{$('hint').textContent=text;$('hint').hidden=false;clearTimeout(noticeTimer);if(playing)noticeTimer=setTimeout(()=>$('hint').hidden=true,duration);};
@@ -32,8 +38,8 @@ controls.cameraTest=cameraTest;
 controls.camera=installCameraPanel({stage:$('stage'),controls,inform,test:cameraTest,game:()=>({fps:frameTimes.length>2?(frameTimes.length-1)*1000/(performance.now()-frameTimes[0]):null,heartbeat:engine?.heartbeat})});
 if(cameraTest){document.querySelector('.eyebrow').textContent='Camera aiming test';$('quickControls').textContent='Press Play, then tap Use camera and turn the phone to aim. Camera pictures stay on this device.';}
 $('touchMode').addEventListener('change',e=>{controls.release();controls.coarse=e.target.checked;document.body.classList.toggle('touch',controls.coarse);describeControls();fit();});
-window.virtualityApp={get engine(){return engine;},controls,get playing(){return playing;},get room(){return room;}};
-function error(problem){screenAwake.release();const wasPlaying=playing;loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);const info=describeError(problem);status((wasPlaying?'Game stopped: ':'Could not start: ')+info.summary);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||info.details;update();console.error(problem);}
+window.virtualityApp={get engine(){return engine;},controls,get playing(){return playing;},get room(){return room;},get podScene(){return podScene;}};
+function error(problem){podScene?.leaveStage();screenAwake.release();const wasPlaying=playing;loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);const info=describeError(problem);status((wasPlaying?'Game stopped: ':'Could not start: ')+info.summary);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||info.details;update();console.error(problem);}
 $('disk').addEventListener('change',e=>{disk=e.target.files[0];update();});$('rom').addEventListener('change',e=>{rom=e.target.files[0];update();});
 async function startGame(network=null){
   if(loading||(!(disk&&rom)&&!hostedAssets))return;
@@ -70,6 +76,7 @@ async function startGame(network=null){
       else if(event.type==='telemetry')room.command('telemetry',{telemetry:event.telemetry});
       else if(event.type==='round-closed')stopRound(event.reason||'Round complete. Join the wait-list to play again.');
     },frame:()=>{
+      if(network&&podScene?.staged)podScene.capture(canvas);
       if(!playing){playing=true;loading=false;status('Running');$('loading').hidden=true;panel(false);document.body.classList.add('playing');update();fit();controls.begin();if(network)inform('Waiting for all pods to load…');}
       const now=performance.now();frameTimes.push(now);while(frameTimes[0]<now-2000)frameTimes.shift();if(frameTimes.length>2)$('fps').textContent=((frameTimes.length-1)*1000/(now-frameTimes[0])).toFixed(1)+' FPS';
     }});
@@ -100,9 +107,9 @@ $('diagnostics').addEventListener('click',async()=>{
   try{const report=await engine.diagnostics();const url=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='virtuality-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(problem){inform(problem.message);}
 });
 function stopRound(reason){
+  podScene?.leaveStage(canvas); // before the engine stops, while the game view still holds its last frame
   ++bootSequence;screenAwake.release();if(controls.camera?.active)controls.camera.stop();controls.release();engine?.stop();audio?.close();activeLease=null;playing=loading=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);$('state').textContent='DACTYL NIGHTMARE';$('fps').textContent='';status(reason);update();
 }
-const podColors={red:'#ed6865',yellow:'#ead271',blue:'#6caff0',orange:'#eda069'};
 // Page accents follow the assigned pod; neutral gray otherwise.
 function accent(color){const value=podColors[color],root=document.documentElement;if(value){root.style.setProperty('--accent',value);root.dataset.pod=color;}else{root.style.removeProperty('--accent');delete root.dataset.pod;}}
 function showRoom(snapshot,own){
@@ -117,6 +124,7 @@ function showRoom(snapshot,own){
     card.append(label,person,state);return card;
   }));
   const p=own.pod;accent(p?.color);
+  podScene?.setRoom(snapshot.pods.map(x=>({node:x.node,color:podColors[x.color],state:x.state,taken:Boolean(x.name)})),p?.node??null);
   $('joinRoom').hidden=Boolean(p||own.position);$('readyRoom').hidden=p?.state!=='offered';$('leaveRoom').hidden=!p&&!own.position;
   $('displayName').disabled=$('newName').disabled=Boolean(p||own.position);
   $('waitList').replaceChildren(...snapshot.queue.map(s=>{const li=document.createElement('li');li.textContent=s.name+(s.reconnecting?' · reconnecting':'');return li;}));
@@ -130,13 +138,17 @@ function showRoom(snapshot,own){
   update();
 }
 const room=new RoomClient({state:showRoom,event:event=>{
-  if(event.type==='start'&&activeLease?.generation===event.generation){engine?.roundStart(event.at);inform('Pods ready · round starting…');}
+  if(event.type==='start'&&activeLease?.generation===event.generation){
+    engine?.roundStart(event.at);inform('Pods ready · round starting…');
+    // The board's first image normally took the camera into the headset already.
+    podScene?.enter();
+  }
   else if(event.type==='abort')stopRound(event.reason);
 },error:problem=>{if(activeLease)stopRound(problem.message);accent(null);$('displayName').disabled=$('newName').disabled=false;$('roomStatus').textContent=problem.message;}},relayBase);
-function chooseMode(value){if(playing||loading)return;multiplayer=value;document.body.classList.toggle('multiplayer',value);$('soloMode').setAttribute('aria-pressed',String(!value));$('multiMode').setAttribute('aria-pressed',String(value));if(!value){room.leave();accent(null);}update();}
+function chooseMode(value){if(playing||loading)return;multiplayer=value;podScene?.show(value);document.body.classList.toggle('multiplayer',value);$('soloMode').setAttribute('aria-pressed',String(!value));$('multiMode').setAttribute('aria-pressed',String(value));if(!value){room.leave();accent(null);}update();}
 $('soloMode').addEventListener('click',()=>chooseMode(false));$('multiMode').addEventListener('click',()=>chooseMode(true));
 $('joinRoom').addEventListener('click',async()=>{try{if(!(disk&&rom)&&!hostedAssets){$('localFiles').open=true;throw Error('Choose game files before joining.');}const name=cleanName($('displayName').value);if(!name)throw Error('Use a display name of 1–24 characters.');$('displayName').value=name;saveName(nameStore,nameSlot,name);await room.join(name);}catch(e){$('roomStatus').textContent=e.message;}});
-$('readyRoom').addEventListener('click',()=>{try{if(activeLease)return;activeLease=room.network();room.command('ready');startGame(activeLease);}catch(e){$('roomStatus').textContent=e.message;}});
+$('readyRoom').addEventListener('click',()=>{try{if(activeLease)return;activeLease=room.network();room.command('ready');podScene?.toStage();startGame(activeLease);}catch(e){$('roomStatus').textContent=e.message;}});
 for(const id of ['leaveRoom','leaveGame'])$(id).addEventListener('click',()=>{room.leave();if(activeLease)stopRound('You left the round.');});
 window.addEventListener('pagehide',()=>{screenAwake.release();if(controls.camera?.active)controls.camera.stop();controls.release();engine?.stop();room.close();});
 setInterval(()=>{const p=room.own?.pod;if(p?.state==='offered')$('readyRoom').textContent='Ready · '+Math.max(0,Math.ceil((p.deadline-performance.timeOrigin-performance.now()-roomClockOffset)/1000))+'s';},500);

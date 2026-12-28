@@ -7,7 +7,7 @@
   <meta name="description" content="Play original Virtuality Dactyl Nightmare in your browser with mouse or phone motion controls.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261227-ui4">
+  <link rel="stylesheet" href="style.css?v=20261228-pods1">
   <title>Virtuality · Dactyl Nightmare</title>
 </head>
 <body class="multiplayer">
@@ -37,6 +37,7 @@
           <div class="play-mode" role="group" aria-label="Play mode"><button id="multiMode" aria-pressed="true">Multiplayer preview</button><button id="soloMode" aria-pressed="false">Solo</button></div>
           <button id="start" class="primary" disabled hidden>Play</button>
           <section id="room" aria-label="Multiplayer room">
+            <div id="podSceneBox" class="pod-scene-box" aria-hidden="true"><canvas id="podScene" width="640" height="360"></canvas></div>
             <p class="small">Four stand-up pods · Two to four players per round</p>
             <div id="pods" class="pods" aria-label="Pod availability"></div>
             <label class="display-name" for="displayName">Display name</label>
@@ -94,6 +95,6 @@
     <div id="loading" hidden><div class="spinner" aria-hidden="true"></div><p id="loadingText" role="status">Starting…</p></div>
   </main>
   <footer><span id="state">DACTYL NIGHTMARE</span><span id="connectionStatus" role="status" aria-live="polite"></span><span id="fps"></span><button id="leaveGame" hidden>Leave round</button><button id="sound" hidden>Enable sound</button><button id="pause" hidden>Pause</button></footer>
-  <script type="module" src="app.js?v=20261227-ui4"></script>
+  <script type="module" src="app.js?v=20261228-pods1"></script>
 </body>
 </html>
