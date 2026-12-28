@@ -1,23 +1,23 @@
-import {AudioOutput} from './audio-output.js?v=20261227-ui3';
-import {hostedAssets} from './asset-config.js?v=20261227-ui3';
-import {hostedMedia} from './hosted-media.js?v=20261227-ui3';
-import {describeError} from './errors.js?v=20261227-ui3';
-import {Engine} from './engine.js?v=20261227-ui3';
-import {Controls} from './controls.js?v=20261227-ui3';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261227-ui3';
-import {readLocalFile} from './media-input.js?v=20261227-ui3';
+import {AudioOutput} from './audio-output.js?v=20261227-ui4';
+import {hostedAssets} from './asset-config.js?v=20261227-ui4';
+import {hostedMedia} from './hosted-media.js?v=20261227-ui4';
+import {describeError} from './errors.js?v=20261227-ui4';
+import {Engine} from './engine.js?v=20261227-ui4';
+import {Controls} from './controls.js?v=20261227-ui4';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261227-ui4';
+import {readLocalFile} from './media-input.js?v=20261227-ui4';
 import {RoomClient} from './room-client.js';
-import {ScreenAwake} from './screen-awake.js?v=20261227-ui3';
+import {ScreenAwake} from './screen-awake.js?v=20261227-ui4';
 import {relayBase} from './relay-config.js';
-import {cameraTest} from './features.js?v=20261227-ui3';
-import {installCameraPanel} from './camera-panel.js?v=20261227-ui3';
-import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261227-ui3';
-import {qrSVG} from './qr.js?v=20261227-ui3';
-import {inviteURL,wantsMultiplayer} from './share.js?v=20261227-ui3';
+import {cameraTest} from './features.js?v=20261227-ui4';
+import {installCameraPanel} from './camera-panel.js?v=20261227-ui4';
+import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261227-ui4';
+import {qrSVG} from './qr.js?v=20261227-ui4';
+import {inviteURL,playMode} from './share.js?v=20261227-ui4';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer;
 const screenAwake=new ScreenAwake();
-let multiplayer=false,bootSequence=0,activeLease=null,lastGeneration=null,roomClockOffset=0;
+let multiplayer=true,bootSequence=0,activeLease=null,lastGeneration=null,roomClockOffset=0;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
 const inform=(text,duration=5000)=>{$('hint').textContent=text;$('hint').hidden=false;clearTimeout(noticeTimer);if(playing)noticeTimer=setTimeout(()=>$('hint').hidden=true,duration);};
 function panel(show){$('setup').hidden=!show;canvas.tabIndex=show?-1:0;canvas.setAttribute('aria-hidden',String(show));$('menu').setAttribute('aria-expanded',String(show));$('menu').textContent=show?'Close':'Controls';}
@@ -187,5 +187,5 @@ $('copyLink').addEventListener('click',async()=>{
 });
 $('closeShare').addEventListener('click',()=>$('shareDialog').close());
 $('shareDialog').addEventListener('click',event=>{if(event.target===$('shareDialog'))$('shareDialog').close();});
-// A shared link opens with the multiplayer room selected.
-if(wantsMultiplayer(location.search))chooseMode(true);
+// Multiplayer is the default; ?mode=solo opens solo play.
+chooseMode(playMode(location.search)==='multiplayer');
