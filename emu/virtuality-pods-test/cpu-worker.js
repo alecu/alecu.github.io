@@ -4,8 +4,8 @@ let observedLog='',lastWireStatsAt=-Infinity,lastSpeedMs=-Infinity;
 let tickBegin=null,lastTickBegin=null;const tickTiming={lastTickMs:0,maxTickMs:0,maxTickGapMs:0};
 let input={poses:[[0,0,0,0,0,0],[0,0,0,-180,0,0]],bits:0}, applied=0;
 const log=[];let tickTotal=0;const audioStats={frames:0,nonzero:0,peak:0};
-const version=new URL(self.location.href).searchParams.get('v')||'20261229-pods2';
-const errorsReady=import('./errors.js?v=20261229-pods2');
+const version=new URL(self.location.href).searchParams.get('v')||'20261229-pods3';
+const errorsReady=import('./errors.js?v=20261229-pods3');
 function message(type,data={}){self.postMessage({type,...data});}
 async function fail(error){if(failed)return;failed=true;clearTimeout(timer);wire?.close();const {describeError}=await errorsReady;const errorInfo=describeError(error,'Running the Amiga');errorInfo.details+='\n\nRuntime diagnostics\n'+JSON.stringify({frame,updates,tickTiming,currentTickMs:tickBegin===null?null:performance.now()-tickBegin,network:wire?.failureStats??wire?.stats()},null,2);message('error',{error:errorInfo.summary,errorInfo,log});}
 function trace(line){line=String(line);log.push(line);if(log.length>100)log.shift();if(/Virtuality browser|FAILED|Illegal instruction/.test(line))message('log',{line});}

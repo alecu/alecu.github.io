@@ -1,4 +1,4 @@
-// The 3-D multiplayer room: four Virtuality pods in their colours. The
+// The shared 3-D room: four Virtuality pods in their colours. The
 // camera shows all four and moves to the player's pod once one is assigned.
 // As soon as the game's graphics board draws its first image, the camera goes
 // round to the back of the headset and in, to the two eye screens showing the
@@ -7,7 +7,7 @@
 // round ends the camera backs out of the headset and returns to the four pods.
 // Decoration only: the pod cards below it carry the same information as text.
 import {buildPod,POD_LAYOUT,podMatrix,overviewPose,focusPose,swingPose,behindPose,pairPose,insidePose,windowProjection,lookAt,multiply,chainPose,ease,lerpRect,length,sub,
-  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261229-pods2';
+  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261229-pods3';
 
 // The same meshes and two small procedural textures serve all four stations.
 // Generate the artwork once, with mipmaps for the distant room view.
@@ -213,9 +213,12 @@ export class PodScene{
     const next=mine?{kind:'focus',node:mine,win:'canvas'}:{kind:'overview',win:'canvas'};
     if(next.kind!==this.rest.kind||next.node!==this.rest.node)this.go([next],[mine?1.7:1.9]);
   }
-  // Ready: the view grows from the room panel to the whole game area, still on the player's pod.
+  // Play or Ready: the view grows from the room panel to the whole game area, still on the player's pod.
   toStage(){
-    if(this.lost||this.place==='stage'||!this.mine)return;
+    if(this.lost||!this.mine)return;
+    // Restart can arrive inside the visor or during the return flight.
+    // Begin again at the selected pod, without reusing a game-sized pose.
+    if(this.place==='stage'){this.toBox();this.pose=null;}
     this.box.scrollIntoView?.({block:'nearest'});
     this.stage.append(this.canvas);this.canvas.classList.add('on-stage');document.body.classList.add('scene-stage');
     this.place='stage';this.hidden=false;this.entered=false;this.leaving=false;this.hasFrame=false;this.queued=false;this.node=this.mine;
