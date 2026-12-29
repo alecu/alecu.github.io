@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="The Fuck Man, a 1991 Argentine public-domain DOS game by Daniel H. Sánchez, playable in the browser.">
+<title>The Fuck Man (1991)</title>
+<link rel="stylesheet" href="js-dos/js-dos.css">
+<script src="js-dos/js-dos.js"></script>
+<style>
+  :root {
+    --cyan: #55ffff; --magenta: #ff55ff; --yellow: #ffff55; --red: #ff5555; --blue: #0000aa;
+    --ink: #e6e6e6; --dim: #8c8c8c; --line: #2a2a2a;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font-family: var(--mono); }
+  body {
+    display: flex; flex-direction: column; height: 100dvh; overflow: hidden; overscroll-behavior: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font: inherit; color: inherit; }
+
+  /* ---- top bar ---- */
+  #bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 13px; z-index: 3; }
+  #bar h1 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--yellow); white-space: nowrap; }
+  #bar h1 span { color: var(--dim); font-weight: 400; }
+  #bar .grow { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { background: none; border: 0; padding: 5px 9px; cursor: pointer; color: var(--dim); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: #1c1c1c; color: var(--cyan); }
+  .icon-btn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; cursor: pointer; color: var(--dim); }
+  .icon-btn:hover, .seg button:hover { color: var(--ink); }
+  .label { color: var(--dim); }
+
+  /* ---- game screen ---- */
+  #stage { flex: 1; min-height: 0; position: relative; }
+  #screen { position: absolute; background: #000; }
+  #dos { position: absolute; inset: 0; }
+  #hint { text-align: center; font-size: 12px; color: var(--dim); padding: 6px 12px 10px; }
+  #hint a { color: var(--dim); }
+  #hint kbd { color: var(--ink); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: inherit; }
+
+  /* ---- start overlay ---- */
+  #start {
+    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; text-align: center; padding: 24px; background: rgba(0, 0, 0, .8); cursor: pointer;
+  }
+  #start[hidden] { display: none; }
+  #start .title { font-size: clamp(22px, 5vw, 40px); font-weight: 800; letter-spacing: .06em; color: var(--yellow); text-shadow: 3px 3px 0 var(--blue); }
+  #start .by { font-size: 13px; color: var(--dim); }
+  #start .play {
+    margin-top: 6px; background: var(--red); color: #000; border: 0; border-radius: 4px; padding: 10px 26px;
+    font-weight: 800; letter-spacing: .1em; cursor: pointer; box-shadow: 4px 4px 0 var(--blue);
+  }
+  #start .keys { font-size: 12px; color: var(--dim); line-height: 1.7; }
+  #start .keys b { color: var(--cyan); font-weight: 400; }
+  #start .tc, body.touch #start .kb { display: none; }
+  body.touch #start .tc { display: inline; }
+
+  /* ---- touch controls (only on touch devices) ---- */
+  #pad { display: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  body.touch #pad { display: flex; }
+  body.touch #hint { display: none; }
+  .tbtn {
+    display: flex; align-items: center; justify-content: center; border-radius: 50%; touch-action: none;
+    background: rgba(255, 255, 255, .07); border: 2px solid rgba(255, 255, 255, .16); color: rgba(255, 255, 255, .7);
+    font-size: 13px; letter-spacing: .05em;
+  }
+  .tbtn.on, .dpad-half.on { background: rgba(85, 255, 255, .25); border-color: var(--cyan); color: #fff; }
+  #dpad { display: flex; gap: 6px; touch-action: none; }
+  .dpad-half {
+    width: 74px; height: 74px; display: flex; align-items: center; justify-content: center; font-size: 26px;
+    background: rgba(255, 255, 255, .07); border: 2px solid rgba(255, 255, 255, .16); color: rgba(255, 255, 255, .7);
+  }
+  .dpad-half.l { border-radius: 37px 10px 10px 37px; }
+  .dpad-half.r { border-radius: 10px 37px 37px 10px; }
+  #jump { width: 92px; height: 92px; font-size: 26px; flex-direction: column; }
+  #jump small { font-size: 11px; margin-top: -2px; }
+  .small { width: 54px; height: 54px; font-size: 11px; }
+  .sys { display: flex; gap: 10px; }
+
+  /* portrait phones: controls in a panel under the screen */
+  @media (orientation: portrait) {
+    body.touch #stage { flex: 0 0 auto; height: min(75vw, calc(100dvh - 240px)); }
+    body.touch #pad {
+      position: relative; flex: 1; min-height: 190px; padding: 0 18px 10px;
+      align-items: center; justify-content: space-between;
+    }
+    body.touch .sys { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; }
+  }
+  /* landscape phones/tablets: controls float in the side gutters */
+  @media (orientation: landscape) {
+    body.touch #bar {
+      position: absolute; top: env(safe-area-inset-top); left: env(safe-area-inset-left); width: 150px;
+      flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px;
+    }
+    body.touch #bar .grow, body.touch #bar .label, body.touch #bar h1 span { display: none; }
+    body.touch .seg { flex-direction: column; }
+    body.touch .seg button { text-align: left; }
+    body.touch .seg button + button { border-left: 0; border-top: 1px solid var(--line); }
+    body.touch #pad { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+    body.touch #dpad { position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom)); pointer-events: auto; }
+    body.touch #jump { position: absolute; right: calc(22px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); pointer-events: auto; }
+    body.touch .sys { position: absolute; right: calc(18px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); flex-direction: column; pointer-events: auto; }
+    body.touch #dpad .dpad-half { width: 62px; height: 70px; }
+  }
+  @media (max-width: 520px) { #bar h1 span, #bar .label { display: none; } }
+</style>
+</head>
+<body>
+  <header id="bar">
+    <h1>THE FUCK MAN <span>· 1991</span></h1>
+    <div class="grow"></div>
+    <span class="label">Speed</span>
+    <div class="seg" id="speed" role="group" aria-label="Game speed">
+      <button data-speed="slow">Slow</button>
+      <button data-speed="normal">Normal</button>
+      <button data-speed="fast">Fast</button>
+    </div>
+    <button class="icon-btn" id="fs" title="Fullscreen" aria-label="Fullscreen">⛶</button>
+  </header>
+
+  <main id="stage">
+    <div id="screen">
+      <div id="dos"></div>
+      <div id="start">
+        <div class="title">THE FUCK MAN</div>
+        <div class="by">by Daniel H. Sánchez · Buenos Aires, 1991 · public domain</div>
+        <button class="play" id="play">PLAY</button>
+        <div class="keys">
+          <span class="kb"><b>← →</b> walk · <b>↑</b> jump · <b>Space</b> next screen · <b>Esc</b> quit</span>
+          <span class="tc"><b>◀ ▶</b> walk · <b>▲</b> jump · <b>SPACE</b> next screen · <b>ESC</b> quit</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="hint">
+    <kbd>←</kbd> <kbd>→</kbd> walk · <kbd>↑</kbd> jump · <kbd>Space</kbd> next screen · <kbd>Esc</kbd> quit
+    <span class="credit">· emulated with <a href="https://github.com/caiiiycuk/js-dos" target="_blank" rel="noopener">js-dos</a></span>
+  </div>
+
+  <div id="pad" aria-hidden="true">
+    <div id="dpad">
+      <div class="dpad-half l" data-dir="left">◀</div>
+      <div class="dpad-half r" data-dir="right">▶</div>
+    </div>
+    <div class="sys">
+      <div class="tbtn small" data-key="esc">ESC</div>
+      <div class="tbtn small" data-key="space">SPACE</div>
+    </div>
+    <div class="tbtn" id="jump" data-key="up">▲<small>JUMP</small></div>
+  </div>
+
+<script>
+(() => {
+  // ---- speed ---------------------------------------------------------------
+  // The game has no frame limiter: every pass of its main loop moves the enemies
+  // one step, as fast as the CPU allows. A FIXED number of emulated CPU cycles per
+  // millisecond therefore fixes the game speed, identically on every host that can
+  // emulate that many (any phone can: these are 1980s-PC speeds).
+  // 800 cycles ~ a mid-80s AT: the fastest setting at which Pac-Man's walk (one
+  // step per loop, fed by the 30 Hz keyboard auto-repeat) still keeps pace with
+  // the enemies, i.e. the balance the game was designed around.
+  const SPEEDS = { slow: 550, normal: 800, fast: 1100 };
+  const BUNDLE_URL = "fuckman.jsdos?v=abf78343b3";
+
+  const KEYS = { left: 263, right: 262, up: 265, space: 32, enter: 257, esc: 256 };
+  const params = new URLSearchParams(location.search);
+  const cyclesOverride = parseInt(params.get("cycles"), 10) || 0; // for testing: ?cycles=900
+
+  let ci = null;
+  let speed = localStorage.getItem("fuckman.speed");
+  if (!(speed in SPEEDS)) speed = "normal";
+
+  function applySpeed() {
+    document.querySelectorAll("#speed button").forEach(b =>
+      b.setAttribute("aria-pressed", String(b.dataset.speed === speed && !cyclesOverride)));
+    if (!ci) return;
+    const cycles = cyclesOverride || SPEEDS[speed];
+    ci.sendBackendEvent({ type: "wc-trigger-event", event: "cycles:" + cycles });
+  }
+
+  document.getElementById("speed").addEventListener("click", e => {
+    const b = e.target.closest("button[data-speed]");
+    if (!b) return;
+    speed = b.dataset.speed;
+    localStorage.setItem("fuckman.speed", speed);
+    applySpeed();
+    b.blur(); // so Space goes to the game, not to the focused button
+  });
+
+  // ---- emulator --------------------------------------------------------------
+  Dos(document.getElementById("dos"), {
+    url: BUNDLE_URL,
+    pathPrefix: "js-dos/emulators/",
+    backend: "dosbox",
+    backendLocked: true,
+    workerThread: true,
+    kiosk: true,
+    autoStart: true,
+    countDownStart: 0,
+    noCloud: true,
+    autoSave: false,
+    mouseCapture: false,
+    imageRendering: "pixelated",
+    renderAspect: "4/3",
+    theme: "dark",
+    onEvent: (event, arg) => {
+      if (event === "ci-ready") {
+        ci = arg;
+        window.ci = arg; // handy for debugging from the console
+        applySpeed();
+      }
+    },
+  });
+  applySpeed();
+
+  // Ignore the browser's own key auto-repeat (its rate is an OS setting and
+  // differs per machine). DOSBox generates the PC's own 30 Hz typematic repeat
+  // while a key is held, so movement speed is the same everywhere.
+  window.addEventListener("keydown", e => {
+    if (e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  // ---- key state shared by touch controls -------------------------------------
+  const held = new Map();
+  function press(name, down) {
+    const code = KEYS[name];
+    const n = (held.get(code) || 0) + (down ? 1 : -1);
+    held.set(code, Math.max(0, n));
+    if (!ci) return;
+    if (down && n === 1) ci.sendKeyEvent(code, true);
+    if (!down && n <= 0) ci.sendKeyEvent(code, false);
+  }
+
+  // Hold-to-press buttons (jump, space, esc).
+  document.querySelectorAll("#pad [data-key]").forEach(el => {
+    let active = false;
+    const up = () => { if (!active) return; active = false; el.classList.remove("on"); press(el.dataset.key, false); };
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      if (active) return;
+      active = true; el.classList.add("on"); press(el.dataset.key, true);
+    });
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("lostpointercapture", up);
+  });
+
+  // D-pad: one touch zone, finger can slide between left and right.
+  const dpad = document.getElementById("dpad");
+  const halves = { left: dpad.querySelector(".l"), right: dpad.querySelector(".r") };
+  let dir = null;
+  function setDir(d) {
+    if (d === dir) return;
+    if (dir) { halves[dir].classList.remove("on"); press(dir, false); }
+    dir = d;
+    if (dir) { halves[dir].classList.add("on"); press(dir, true); }
+  }
+  const dirAt = e => {
+    const r = dpad.getBoundingClientRect();
+    return e.clientX < r.left + r.width / 2 ? "left" : "right";
+  };
+  dpad.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    try { dpad.setPointerCapture(e.pointerId); } catch (_) {}
+    setDir(dirAt(e));
+  });
+  dpad.addEventListener("pointermove", e => { if (dir) setDir(dirAt(e)); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => dpad.addEventListener(t, () => setDir(null)));
+  document.getElementById("pad").addEventListener("contextmenu", e => e.preventDefault());
+
+  // ---- layout: largest 4:3 screen that fits ----------------------------------------
+  const stage = document.getElementById("stage");
+  const screenEl = document.getElementById("screen");
+  function layout() {
+    const r = stage.getBoundingClientRect();
+    let availW = r.width, availH = r.height;
+    const touchLandscape = document.body.classList.contains("touch") && matchMedia("(orientation: landscape)").matches;
+    if (touchLandscape) availW = Math.max(availW * 0.5, availW - 2 * 150); // leave side gutters for the controls
+    let w = Math.min(availW, availH * 4 / 3);
+    let h = w * 3 / 4;
+    w = Math.floor(w); h = Math.floor(h);
+    screenEl.style.width = w + "px";
+    screenEl.style.height = h + "px";
+    screenEl.style.left = Math.floor((r.width - w) / 2) + "px";
+    screenEl.style.top = Math.floor((r.height - h) / 2) + "px";
+  }
+  new ResizeObserver(layout).observe(stage);
+  window.addEventListener("orientationchange", () => setTimeout(layout, 200));
+  layout();
+
+  // Show touch controls on touch-first devices (or as soon as someone touches).
+  const enableTouch = () => { if (!document.body.classList.contains("touch")) { document.body.classList.add("touch"); layout(); } };
+  if (matchMedia("(hover: none) and (pointer: coarse)").matches) enableTouch();
+  window.addEventListener("touchstart", enableTouch, { passive: true, once: true });
+
+  // ---- start overlay -----------------------------------------------------------
+  const start = document.getElementById("start");
+  function begin() {
+    if (start.hidden) return;
+    start.hidden = true;
+    document.activeElement && document.activeElement.blur();
+  }
+  start.addEventListener("click", begin);
+  window.addEventListener("keydown", e => { if (!start.hidden) { begin(); } }, true);
+
+  // ---- fullscreen ----------------------------------------------------------------
+  const fsBtn = document.getElementById("fs");
+  const root = document.documentElement;
+  const canFs = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (!canFs) fsBtn.hidden = true;
+  fsBtn.addEventListener("click", () => {
+    fsBtn.blur();
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      canFs.call(root);
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
