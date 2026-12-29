@@ -1,15 +1,16 @@
-import {workerError,stageError} from './errors.js?v=20261228-pods1';
+import {workerError,stageError} from './errors.js?v=20261228-speed1';
+import {SpeedMeter} from './speed-meter.js?v=20261228-speed1';
 import {Renderer} from './renderer.js';
 import {NativeRound} from './native-round.js';
 import {RtcMesh} from './rtc-mesh.js';
 class Peer{
-  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261228-pods1');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
+  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261228-speed1');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
   request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
   send(type,data={}){this.worker.postMessage({type,...data});}
   close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
 }
 export class Engine{
-  constructor(canvas,{status,frame,error,audio,networkEvent=()=>{}}){this.canvas=canvas;this.audio=audio;this.status=status;this.onframe=frame;this.onerror=error;this.networkEvent=networkEvent;this.frames=0;this.running=false;this.lastScene=null;this.lastNative=null;this.capture=new URLSearchParams(location.search).has('debug');this.jobs=[];this.jobBytes=0;}
+  constructor(canvas,{status,frame,error,audio,networkEvent=()=>{},speed=()=>{}}){this.canvas=canvas;this.onspeed=speed;this.speedMeter=new SpeedMeter();this.speed=null;this.audio=audio;this.status=status;this.onframe=frame;this.onerror=error;this.networkEvent=networkEvent;this.frames=0;this.running=false;this.lastScene=null;this.lastNative=null;this.capture=new URLSearchParams(location.search).has('debug');this.jobs=[];this.jobBytes=0;}
   setStage(text){this.stage=text;this.status(text);}
   async start(hdf,romBytes,network=null){
     this.running=true;this.network=network;this.round=network?new NativeRound():null;this.lastTelemetry=0;
@@ -70,6 +71,7 @@ export class Engine{
         }
         this.cpu.send('ack',{id:data.id,ready:result.ready});
       }else if(data.type==='error'){this.errorDetails=data;throw workerError(data);}
+      else if(data.type==='speed'){this.speed=this.speedMeter.add(data);this.onspeed(this.speed);}
       else if(data.type==='heartbeat'){this.heartbeat=data;this.canvas.dataset.heartbeat=JSON.stringify(data);}
       else if(data.type==='guest-identity'&&this.round)this.networkEvent({type:'telemetry',telemetry:{kind:'guest-identity',...data}});
       else if(data.type==='guest-log'&&this.round){const report=this.round.observeLog(data.text);this.networkEvent({type:'telemetry',telemetry:{kind:'guest-log',epoch:data.epoch,text:data.text}});if(report)this.networkEvent({type:'native',native:report});}
@@ -87,7 +89,7 @@ export class Engine{
   async diagnostics(){
     const encode=buffer=>{const bytes=new Uint8Array(buffer),parts=[];for(let i=0;i<bytes.length;i+=32768)parts.push(String.fromCharCode(...bytes.subarray(i,i+32768)));return btoa(parts.join(''));};
     return {scope:'Private original-game diagnostic; no ROM or disk image',frames:this.frames,cpu:await this.inspect(),
-      timing:JSON.parse(this.canvas.dataset.diagnostics??'null'),rig:JSON.parse(this.canvas.dataset.rig??'null'),
+      timing:JSON.parse(this.canvas.dataset.diagnostics??'null'),speed:this.speed,rig:JSON.parse(this.canvas.dataset.rig??'null'),
       scene:this.lastScene,native:this.lastNative,jobs:this.jobs.map(encode),prefixOnly:true};
   }
   inspect(){return this.cpu?.request('inspect');}

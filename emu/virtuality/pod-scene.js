@@ -7,7 +7,7 @@
 // round ends the camera backs out of the headset and returns to the four pods.
 // Decoration only: the pod cards below it carry the same information as text.
 import {buildPod,POD_LAYOUT,podMatrix,overviewPose,focusPose,swingPose,behindPose,pairPose,insidePose,windowProjection,lookAt,multiply,chainPose,ease,lerpRect,length,sub,
-  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261228-pods1';
+  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261228-speed1';
 
 const LIT_VS=`attribute vec3 aPos;attribute vec3 aNormal;uniform mat4 uModel;uniform mat4 uViewProj;varying vec3 vWorld;varying vec3 vNormal;
 void main(){vec4 w=uModel*vec4(aPos,1.);vWorld=w.xyz;vNormal=(uModel*vec4(aNormal,0.)).xyz;gl_Position=uViewProj*w;}`;

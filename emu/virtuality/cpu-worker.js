@@ -1,11 +1,11 @@
 /* Browser worker frontend for the separately licensed GPL-2 PUAE core. */
 let M, tracker, latch, clock, wire, pacer, timer, paused=true, failed=false, frame=0, completed=0, updates=0;
-let observedLog='',lastWireStatsAt=-Infinity;
+let observedLog='',lastWireStatsAt=-Infinity,lastSpeedMs=-Infinity;
 let tickBegin=null,lastTickBegin=null;const tickTiming={lastTickMs:0,maxTickMs:0,maxTickGapMs:0};
 let input={poses:[[0,0,0,0,0,0],[0,0,0,-180,0,0]],bits:0}, applied=0;
 const log=[];let tickTotal=0;const audioStats={frames:0,nonzero:0,peak:0};
-const version=new URL(self.location.href).searchParams.get('v')||'20261228-pods1';
-const errorsReady=import('./errors.js?v=20261228-pods1');
+const version=new URL(self.location.href).searchParams.get('v')||'20261228-speed1';
+const errorsReady=import('./errors.js?v=20261228-speed1');
 function message(type,data={}){self.postMessage({type,...data});}
 async function fail(error){if(failed)return;failed=true;clearTimeout(timer);wire?.close();const {describeError}=await errorsReady;const errorInfo=describeError(error,'Running the Amiga');errorInfo.details+='\n\nRuntime diagnostics\n'+JSON.stringify({frame,updates,tickTiming,currentTickMs:tickBegin===null?null:performance.now()-tickBegin,network:wire?.failureStats??wire?.stats()},null,2);message('error',{error:errorInfo.summary,errorInfo,log});}
 function trace(line){line=String(line);log.push(line);if(log.length>100)log.shift();if(/Virtuality browser|FAILED|Illegal instruction/.test(line))message('log',{line});}
@@ -35,7 +35,10 @@ function buttons(){
 function tick(){
   if(paused||failed)return;
   try{
-    const begin=performance.now();tickBegin=begin;if(lastTickBegin!==null)tickTiming.maxTickGapMs=Math.max(tickTiming.maxTickGapMs,begin-lastTickBegin);lastTickBegin=begin;wire?.pump();M._vt_clock(clock.sample(begin));updates=M._vt_logic_updates();buttons();
+    const begin=performance.now();tickBegin=begin;if(lastTickBegin!==null)tickTiming.maxTickGapMs=Math.max(tickTiming.maxTickGapMs,begin-lastTickBegin);lastTickBegin=begin;wire?.pump();M._vt_clock(clock.sample(begin));updates=M._vt_logic_updates();
+    // Display only: core calls completed by this active time (speed-meter.js).
+    if(clock.elapsed-lastSpeedMs>=1000){lastSpeedMs=clock.elapsed;self.postMessage({type:'speed',frame,activeMs:clock.elapsed,updates});}
+    buttons();
     tracker.poses=input.poses;
     const next=tracker.next(begin,M._vt_serial_rx_count());
     if(next){const p=M._malloc(next.length);M.HEAPU8.set(next,p);const ok=M._vt_serial_rx(p,next.length);M._free(p);if(!ok)throw Error('Tracker receive queue overflow');}

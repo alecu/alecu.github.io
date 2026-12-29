@@ -1,22 +1,25 @@
-import {AudioOutput} from './audio-output.js?v=20261228-pods1';
-import {hostedAssets} from './asset-config.js?v=20261228-pods1';
-import {hostedMedia} from './hosted-media.js?v=20261228-pods1';
-import {describeError} from './errors.js?v=20261228-pods1';
-import {Engine} from './engine.js?v=20261228-pods1';
-import {Controls} from './controls.js?v=20261228-pods1';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261228-pods1';
-import {readLocalFile} from './media-input.js?v=20261228-pods1';
+import {AudioOutput} from './audio-output.js?v=20261228-speed1';
+import {hostedAssets} from './asset-config.js?v=20261228-speed1';
+import {hostedMedia} from './hosted-media.js?v=20261228-speed1';
+import {describeError} from './errors.js?v=20261228-speed1';
+import {Engine} from './engine.js?v=20261228-speed1';
+import {Controls} from './controls.js?v=20261228-speed1';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261228-speed1';
+import {readLocalFile} from './media-input.js?v=20261228-speed1';
 import {RoomClient} from './room-client.js';
-import {ScreenAwake} from './screen-awake.js?v=20261228-pods1';
+import {ScreenAwake} from './screen-awake.js?v=20261228-speed1';
 import {relayBase} from './relay-config.js';
-import {cameraTest} from './features.js?v=20261228-pods1';
-import {installCameraPanel} from './camera-panel.js?v=20261228-pods1';
-import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261228-pods1';
-import {qrSVG} from './qr.js?v=20261228-pods1';
-import {inviteURL,playMode} from './share.js?v=20261228-pods1';
-import {PodScene} from './pod-scene.js?v=20261228-pods1';
+import {cameraTest} from './features.js?v=20261228-speed1';
+import {installCameraPanel} from './camera-panel.js?v=20261228-speed1';
+import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261228-speed1';
+import {qrSVG} from './qr.js?v=20261228-speed1';
+import {inviteURL,playMode} from './share.js?v=20261228-speed1';
+import {PodScene} from './pod-scene.js?v=20261228-speed1';
+import {speedLabel} from './speed-meter.js?v=20261228-speed1';
 const $=id=>document.getElementById(id),canvas=$('game');
-let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer;
+let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer,fpsText='',speedText='';
+// Drawn frames per second, then the emulated Amiga's speed: below 100% the game's own clock runs slow.
+function showRate(){$('fps').textContent=[fpsText,speedText].filter(Boolean).join(' · ');}
 const screenAwake=new ScreenAwake();
 const podColors={red:'#ed6865',yellow:'#ead271',blue:'#6caff0',orange:'#eda069'};
 // The 3-D room: all four pods, then the player's pod, then into its headset once the game draws.
@@ -49,7 +52,7 @@ async function startGame(network=null){
     room.command('telemetry',{telemetry:{kind:'screen-awake',held}});
     if(!held)inform('Keep your screen awake while joining and playing.');
   });
-  controls.autoMotion();controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];status('Starting…');$('loading').hidden=false;update();
+  controls.autoMotion();controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];fpsText=speedText='';showRate();status('Starting…');$('loading').hidden=false;update();
   try{
     audio=new AudioOutput(info=>{canvas.dataset.audio=JSON.stringify(info);$('sound').textContent=info.error||(!info.paused&&info.state!=='running')?'Enable sound':info.muted?'Unmute':'Mute';$('sound').setAttribute('aria-pressed',String(info.muted));});
     $('sound').hidden=false;try{await audio.start();}catch(problem){inform('Sound unavailable: '+problem.message);}
@@ -78,8 +81,8 @@ async function startGame(network=null){
     },frame:()=>{
       if(network&&podScene?.staged)podScene.capture(canvas);
       if(!playing){playing=true;loading=false;status('Running');$('loading').hidden=true;panel(false);document.body.classList.add('playing');update();fit();controls.begin();if(network)inform('Waiting for all pods to load…');}
-      const now=performance.now();frameTimes.push(now);while(frameTimes[0]<now-2000)frameTimes.shift();if(frameTimes.length>2)$('fps').textContent=((frameTimes.length-1)*1000/(now-frameTimes[0])).toFixed(1)+' FPS';
-    }});
+      const now=performance.now();frameTimes.push(now);while(frameTimes[0]<now-2000)frameTimes.shift();if(frameTimes.length>2){fpsText=((frameTimes.length-1)*1000/(now-frameTimes[0])).toFixed(1)+' FPS';showRate();}
+    },speed:value=>{speedText=speedLabel(value);showRate();}});
     await engine.start(hdf,romBytes,network);
   }catch(problem){if(sequence!==bootSequence)return;audio?.close();engine?.stop();if(network){room.leave();activeLease=null;}error(problem);}
 }
