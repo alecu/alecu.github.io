@@ -5,6 +5,7 @@ export class Room {
     token;
     minimumPlayers;
     admissionWaitMs;
+    random;
     sessions = new Map();
     pods = colors.map((color, i) => ({ node: i + 1, color, label: color[0].toUpperCase() + color.slice(1) + " pod",
         state: "available", session: null, token: null, deadline: null, acceptedAt: null, native: emptyNative() }));
@@ -15,11 +16,12 @@ export class Room {
     lastRound = null;
     sequence = 0;
     events = [];
-    constructor(now, token, minimumPlayers = 2, admissionWaitMs = 90000) {
+    constructor(now, token, minimumPlayers = 2, admissionWaitMs = 90000, random = Math.random) {
         this.now = now;
         this.token = token;
         this.minimumPlayers = minimumPlayers;
         this.admissionWaitMs = admissionWaitMs;
+        this.random = random;
         if (!Number.isInteger(minimumPlayers) || minimumPlayers < 2 || minimumPlayers > 4 ||
             !Number.isFinite(admissionWaitMs) || admissionWaitMs < 90000 || admissionWaitMs > 1800000)
             throw Error("Invalid round admission policy");
@@ -76,6 +78,12 @@ export class Room {
             const s = this.session(id);
             if (!s.connection)
                 break; // bounded reconnect grace preserves FIFO
+            // Draw without replacement. Keep FIFO, wire addresses and score indices
+            // intact, and never move a colour already on offer or in play.
+            const free = this.pods.filter(p => !p.session);
+            const pick = free[Math.floor(this.random() * free.length)];
+            [pod.color, pick.color] = [pick.color, pod.color];
+            [pod.label, pick.label] = [pick.label, pod.label];
             this.queue.shift();
             pod.session = id;
             pod.token = this.token();
@@ -273,7 +281,7 @@ export class Room {
             pod: p ? { node: p.node, color: p.color, label: p.label, state: p.state, deadline: p.deadline, token: p.token, generation: this.generation } : null };
     }
     snapshot() {
-        return { phase: this.phase, generation: this.generation, now: this.now(), startAt: this.startAt, lastRound: this.lastRound,
+        return { randomPodColors: true, phase: this.phase, generation: this.generation, now: this.now(), startAt: this.startAt, lastRound: this.lastRound,
             pods: this.pods.map(p => ({ node: p.node, color: p.color, label: p.label, state: p.state === "available" && this.phase !== "admitting" ? "next-round" : p.state,
                 name: p.session ? this.session(p.session).name : null, deadline: p.deadline })),
             queue: this.queue.map((id, i) => ({ id, name: this.session(id).name, position: i + 1, reconnecting: !this.session(id).connection })) };

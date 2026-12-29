@@ -1,33 +1,37 @@
-import {AudioOutput} from './audio-output.js?v=20261229-pods3';
-import {hostedAssets} from './asset-config.js?v=20261229-pods3';
-import {hostedMedia} from './hosted-media.js?v=20261229-pods3';
-import {describeError} from './errors.js?v=20261229-pods3';
-import {Engine} from './engine.js?v=20261229-pods3';
-import {Controls} from './controls.js?v=20261229-pods3';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261229-pods3';
-import {readLocalFile} from './media-input.js?v=20261229-pods3';
-import {RoomClient} from './room-client.js';
-import {ScreenAwake} from './screen-awake.js?v=20261229-pods3';
+import {AudioOutput} from './audio-output.js?v=20261229-pods4';
+import {hostedAssets} from './asset-config.js?v=20261229-pods4';
+import {hostedMedia} from './hosted-media.js?v=20261229-pods4';
+import {describeError} from './errors.js?v=20261229-pods4';
+import {Engine} from './engine.js?v=20261229-pods4';
+import {Controls} from './controls.js?v=20261229-pods4';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261229-pods4';
+import {readLocalFile} from './media-input.js?v=20261229-pods4';
+import {RoomClient} from './room-client.js?v=20261229-pods4';
+import {podColors,podSlot,soloColor} from './pod-colors.js?v=20261229-pods4';
+import {ScreenAwake} from './screen-awake.js?v=20261229-pods4';
 import {relayBase} from './relay-config.js';
-import {cameraTest} from './features.js?v=20261229-pods3';
-import {installCameraPanel} from './camera-panel.js?v=20261229-pods3';
-import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261229-pods3';
-import {qrSVG} from './qr.js?v=20261229-pods3';
-import {inviteURL,playMode} from './share.js?v=20261229-pods3';
-import {PodScene} from './pod-scene.js?v=20261229-pods3';
-import {speedLabel} from './speed-meter.js?v=20261229-pods3';
+import {cameraTest} from './features.js?v=20261229-pods4';
+import {installCameraPanel} from './camera-panel.js?v=20261229-pods4';
+import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261229-pods4';
+import {qrSVG} from './qr.js?v=20261229-pods4';
+import {inviteURL,playMode} from './share.js?v=20261229-pods4';
+import {PodScene} from './pod-scene.js?v=20261229-pods4';
+import {speedLabel} from './speed-meter.js?v=20261229-pods4';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer,fpsText='',speedText='';
 // Drawn frames per second, then the emulated Amiga's speed: below 100% the game's own clock runs slow.
 function showRate(){$('fps').textContent=[fpsText,speedText].filter(Boolean).join(' · ');}
 const screenAwake=new ScreenAwake();
-const podColors={red:'#ed6865',yellow:'#ead271',blue:'#6caff0',orange:'#eda069'};
 // The 3-D room: all four pods, then the player's pod, then into its headset once the game draws.
 const podScene=PodScene.create($('podScene'),{box:$('podSceneBox'),stage:$('stage'),game:canvas});
 document.body.classList.toggle('no-pod-scene',!podScene);
 // Solo keeps the original Startup-Sequence's su1. This selection is local
 // to the camera and never reserves a place in the multiplayer room.
-const soloNode=1;
+function selectSoloPod(){
+  const color=soloColor();
+  accent(color);
+  podScene?.setRoom(idlePods,podSlot(color));
+}
 const idlePods=Object.values(podColors).map((color,i)=>({node:i+1,color,taken:false,state:'available'}));
 let multiplayer=true,bootSequence=0,activeLease=null,lastGeneration=null,roomClockOffset=0;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
@@ -49,6 +53,7 @@ function error(problem){podScene?.leaveStage();screenAwake.release();const wasPl
 $('disk').addEventListener('change',e=>{disk=e.target.files[0];update();});$('rom').addEventListener('change',e=>{rom=e.target.files[0];update();});
 async function startGame(network=null){
   if(loading||(!(disk&&rom)&&!hostedAssets))return;
+  if(!network&&playing)selectSoloPod(); // Restart draws again.
   const sequence=++bootSequence;screenAwake.release();
   if(network)void screenAwake.acquire().then(held=>{
     if(sequence!==bootSequence||!activeLease)return;canvas.dataset.screenAwake=held?'held':'unavailable';
@@ -139,7 +144,7 @@ function showRoom(snapshot,own){
     card.append(label,person,state);return card;
   }));
   const p=own.pod;accent(p?.color);
-  podScene?.setRoom(snapshot.pods.map(x=>({node:x.node,color:podColors[x.color],state:x.state,taken:Boolean(x.name)})),p?.node??null);
+  podScene?.setRoom(snapshot.pods.map(x=>({node:podSlot(x.color),color:podColors[x.color],state:x.state,taken:Boolean(x.name)})),p?podSlot(p.color):null);
   $('joinRoom').hidden=Boolean(p||own.position);$('readyRoom').hidden=p?.state!=='offered';$('leaveRoom').hidden=!p&&!own.position;
   $('displayName').disabled=$('newName').disabled=Boolean(p||own.position);
   $('waitList').replaceChildren(...snapshot.queue.map(s=>{const li=document.createElement('li');li.textContent=s.name+(s.reconnecting?' · reconnecting':'');return li;}));
@@ -169,9 +174,13 @@ function chooseMode(value){
   if(multiplayer&&room.snapshot){
     showRoom(room.snapshot,room.own);
   }else{
-    if(!multiplayer)room.leave();
-    accent(null);
-    podScene?.setRoom(idlePods,multiplayer?null:soloNode);
+    if(multiplayer){
+      accent(null);
+      podScene?.setRoom(idlePods,null);
+    }else{
+      room.leave();
+      selectSoloPod();
+    }
     update();
   }
 }
@@ -184,6 +193,7 @@ for(const id of ['leaveRoom','leaveGame'])$(id).addEventListener('click',()=>{
     if(activeLease)stopRound('You left the round.');
   }else if(id==='leaveGame'&&playing){
     stopRound('');
+    selectSoloPod();
   }
 });
 window.addEventListener('pagehide',()=>{screenAwake.release();if(controls.camera?.active)controls.camera.stop();controls.release();engine?.stop();room.close();});
