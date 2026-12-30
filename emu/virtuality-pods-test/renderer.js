@@ -54,7 +54,7 @@ export class Renderer{
     if(this.textures.size>=64){const first=this.textures.keys().next().value;gl.deleteTexture(this.textures.get(first));this.textures.delete(first);}
     this.textures.set(key,t);return t;
   }
-  async draw(scene){
+  async draw(scene,profile=false){
     if(this.disposed)throw Error('Game display stopped');
     if(this.lost)throw Error('Graphics context was lost. Reload the game to continue.');
     if(scene.constants.width!==416||scene.constants.height!==280)throw Error('Unsupported source viewport');
@@ -75,7 +75,8 @@ export class Renderer{
       else if(command.kind==='point'||command.kind==='cross'){const[x,y]=command.points[0],offsets=command.kind==='point'?[[0,0]]:command.pixel_offsets;for(const[dx,dy]of offsets)vertex(x+dx+.5,y+dy+.5,command.rgb);counts.points+=offsets.length;}
       else throw Error('Unsupported native drawing command '+command.kind);
     }
-    flush();gl.finish();if(gl.getError()!==gl.NO_ERROR)throw Error('The GPU rejected a submitted frame');
+    flush();const beforeFinish=profile?performance.now():0;gl.finish();if(gl.getError()!==gl.NO_ERROR)throw Error('The GPU rejected a submitted frame');
+    if(profile)this.finishMs=performance.now()-beforeFinish;
     return counts;
   }
   dispose(){

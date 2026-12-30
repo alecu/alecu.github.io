@@ -1,22 +1,22 @@
-import {AudioOutput} from './audio-output.js?v=20261229-pods4';
-import {hostedAssets} from './asset-config.js?v=20261229-pods4';
-import {hostedMedia} from './hosted-media.js?v=20261229-pods4';
-import {describeError} from './errors.js?v=20261229-pods4';
-import {Engine} from './engine.js?v=20261229-pods4';
-import {Controls} from './controls.js?v=20261229-pods4';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261229-pods4';
-import {readLocalFile} from './media-input.js?v=20261229-pods4';
-import {RoomClient} from './room-client.js?v=20261229-pods4';
-import {podColors,podSlot,soloColor} from './pod-colors.js?v=20261229-pods4';
-import {ScreenAwake} from './screen-awake.js?v=20261229-pods4';
+import {AudioOutput} from './audio-output.js?v=20261229-pods5';
+import {hostedAssets} from './asset-config.js?v=20261229-pods5';
+import {hostedMedia} from './hosted-media.js?v=20261229-pods5';
+import {describeError} from './errors.js?v=20261229-pods5';
+import {Engine} from './engine.js?v=20261229-pods5';
+import {Controls} from './controls.js?v=20261229-pods5';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261229-pods5';
+import {readLocalFile} from './media-input.js?v=20261229-pods5';
+import {RoomClient} from './room-client.js?v=20261229-pods5';
+import {podColors,podSlot,soloColor} from './pod-colors.js?v=20261229-pods5';
+import {ScreenAwake} from './screen-awake.js?v=20261229-pods5';
 import {relayBase} from './relay-config.js';
-import {cameraTest} from './features.js?v=20261229-pods4';
-import {installCameraPanel} from './camera-panel.js?v=20261229-pods4';
-import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261229-pods4';
-import {qrSVG} from './qr.js?v=20261229-pods4';
-import {inviteURL,playMode} from './share.js?v=20261229-pods4';
-import {PodScene} from './pod-scene.js?v=20261229-pods4';
-import {speedLabel} from './speed-meter.js?v=20261229-pods4';
+import {cameraTest} from './features.js?v=20261229-pods5';
+import {installCameraPanel} from './camera-panel.js?v=20261229-pods5';
+import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261229-pods5';
+import {qrSVG} from './qr.js?v=20261229-pods5';
+import {inviteURL,playMode} from './share.js?v=20261229-pods5';
+import {PodScene} from './pod-scene.js?v=20261229-pods5';
+import {speedLabel} from './speed-meter.js?v=20261229-pods5';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer,fpsText='',speedText='';
 // Drawn frames per second, then the emulated Amiga's speed: below 100% the game's own clock runs slow.
@@ -25,6 +25,9 @@ const screenAwake=new ScreenAwake();
 // The 3-D room: all four pods, then the player's pod, then into its headset once the game draws.
 const podScene=PodScene.create($('podScene'),{box:$('podSceneBox'),stage:$('stage'),game:canvas});
 document.body.classList.toggle('no-pod-scene',!podScene);
+const profiler=new URLSearchParams(location.search).get('profile')==='1'
+  ? (await import('./phone-profile.js?v=20261229-pods5')).installProfile(podScene)
+  : null;
 // Solo keeps the original Startup-Sequence's su1. This selection is local
 // to the camera and never reserves a place in the multiplayer room.
 function selectSoloPod(){
@@ -49,7 +52,7 @@ controls.camera=installCameraPanel({stage:$('stage'),controls,inform,test:camera
 if(cameraTest){document.querySelector('.eyebrow').textContent='Camera aiming test';$('quickControls').textContent='Press Play, then tap Use camera and turn the phone to aim. Camera pictures stay on this device.';}
 $('touchMode').addEventListener('change',e=>{controls.release();controls.coarse=e.target.checked;document.body.classList.toggle('touch',controls.coarse);describeControls();fit();});
 window.virtualityApp={get engine(){return engine;},controls,get playing(){return playing;},get room(){return room;},get podScene(){return podScene;}};
-function error(problem){podScene?.leaveStage();screenAwake.release();const wasPlaying=playing;loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);const info=describeError(problem);status((wasPlaying?'Game stopped: ':'Could not start: ')+info.summary);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||info.details;update();console.error(problem);}
+function error(problem){profiler?.stop();podScene?.leaveStage();screenAwake.release();const wasPlaying=playing;loading=false;playing=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);const info=describeError(problem);status((wasPlaying?'Game stopped: ':'Could not start: ')+info.summary);$('errorDetails').hidden=false;$('errorText').textContent=problem.details||info.details;update();console.error(problem);}
 $('disk').addEventListener('change',e=>{disk=e.target.files[0];update();});$('rom').addEventListener('change',e=>{rom=e.target.files[0];update();});
 async function startGame(network=null){
   if(loading||(!(disk&&rom)&&!hostedAssets))return;
@@ -62,6 +65,7 @@ async function startGame(network=null){
   });
   controls.autoMotion();controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];fpsText=speedText='';showRate();status('Starting…');$('loading').hidden=false;update();
   $('pause').textContent='Pause';
+  const profile=profiler?.start(!!network,()=>!network||room.snapshot?.phase==='playing');
   podScene?.toStage();
   try{
     audio=new AudioOutput(info=>{canvas.dataset.audio=JSON.stringify(info);$('sound').textContent=info.error||(!info.paused&&info.state!=='running')?'Enable sound':info.muted?'Unmute':'Mute';$('sound').setAttribute('aria-pressed',String(info.muted));});
@@ -82,7 +86,7 @@ async function startGame(network=null){
     disk=new File([hdf],disk?.name||'virtuality.hdf');rom=new File([romBytes],rom?.name||'kickstart.rom');
     if($('remember').checked){try{await saveMedia(disk,rom);}catch{status('Browser storage is unavailable; playing without saving files.');}}
     if(sequence!==bootSequence)return;
-    engine=new Engine(canvas,{status,error:problem=>{if(network){room.leave();stopRound(problem.message);}error(problem);},audio,networkEvent:event=>{
+    engine=new Engine(canvas,{status,profile,error:problem=>{if(network){room.leave();stopRound(problem.message);}error(problem);},audio,networkEvent:event=>{
       if(!activeLease||activeLease.generation!==network?.generation)return;
       if(event.type==='loaded')room.command('loaded');
       else if(event.type==='native')room.command('native',{native:event.native});
@@ -121,6 +125,7 @@ $('diagnostics').addEventListener('click',async()=>{
   try{const report=await engine.diagnostics();const url=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='virtuality-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(problem){inform(problem.message);}
 });
 function stopRound(reason){
+  profiler?.stop();
   ++bootSequence;screenAwake.release();if(controls.camera?.active)controls.camera.stop();controls.release();
   activeLease=null;playing=loading=false;document.body.classList.remove('playing');
   $('loading').hidden=true;panel(true);$('state').textContent='DACTYL NIGHTMARE';$('fps').textContent='';status(reason);update();

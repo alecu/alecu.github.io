@@ -1,0 +1,133 @@
+// Opt-in, local timings. Never include credentials, media, guest data or inputs.
+const duration=15000;
+const fixed=n=>n.toFixed(1);
+const mean=xs=>xs.reduce((a,b)=>a+b,0)/xs.length;
+function p95(xs){
+  const sorted=xs.slice().sort((a,b)=>a-b);
+  return sorted[Math.ceil(xs.length*.95)-1];
+}
+
+export class PhoneProfile {
+  constructor(network,now,progress,ready){
+    this.network=network;this.now=now;this.progress=progress;this.ready=ready;
+    this.start=now();this.podFrames=0;this.done=false;this.resetWindow();
+  }
+  resetWindow(){
+    this.first=null;this.gaps=[];this.board=[];this.draws=[];this.finish=[];this.lastDraw=null;
+  }
+  pod(now){
+    if(this.done||this.first)return;
+    this.podStart??=now;this.podEnd=now;this.podFrames++;
+  }
+  draw(boardMs,drawMs,finishMs){
+    if(this.done)return;
+    const now=this.now();
+    this.firstPicture??=now;
+    if(!this.first)return;
+    if(this.lastDraw!==null)this.gaps.push(now-this.lastDraw);
+    this.lastDraw=now;
+    this.board.push(boardMs);this.draws.push(drawMs);this.finish.push(finishMs);
+  }
+  speed(data,underruns){
+    if(this.done||!data.profile||this.firstPicture===undefined)return;
+    if(!this.first){
+      this.first=data;this.audioStart=underruns;this.windowStart=this.now();
+    }
+    const active=data.activeMs-this.first.activeMs;
+    if(active<duration){this.progress(Math.ceil((duration-active)/1000));return;}
+    const calls=data.frame-this.first.frame;
+    if(calls<=0)return;
+    this.done=true;
+    const elapsed=this.now()-this.windowStart;
+    const cpu=(data.profile.workMs-this.first.profile.workMs)/calls;
+    const core=(data.profile.coreMs-this.first.profile.coreMs)/calls;
+    const slip=(data.profile.timerSlipMs-this.first.profile.timerSlipMs)/calls;
+    const late=(data.profile.late-this.first.profile.late)/calls;
+    const excess=(data.profile.excessMs-this.first.profile.excessMs)/calls;
+    const rate=calls*20/active;
+    const fps=elapsed>0?this.board.length*1000/elapsed:0;
+    const lines=[
+      'Virtuality · '+(this.network?'Multiplayer':'Solo')+' · '+fixed(active/1000)+' s',
+      'First game frame '+fixed((this.firstPicture-this.start)/1000)+' s after start',
+      this.podFrames>1&&this.podEnd>this.podStart?'Pod intro '+fixed((this.podFrames-1)*1000/(this.podEnd-this.podStart))+' FPS':'Pod intro unavailable',
+      'Game '+fixed(fps)+' FPS · Amiga '+Math.round(rate*100)+'%',
+      'World '+fixed((data.updates-this.first.updates)*1000/active)+' updates/s',
+      'CPU worker '+fixed(cpu)+' ms/call · '+Math.round(late*100)+'% over 20 ms',
+      'Amiga core inside worker '+fixed(core)+' ms/call',
+      'Call interval '+fixed(active/calls)+' ms · target 20 ms',
+      'Mean overrun '+fixed(excess)+' ms · timer slip '+fixed(slip)+' ms',
+    ];
+    if(this.gaps.length)lines.push('Frame gap p95 '+fixed(p95(this.gaps))+' ms');
+    if(this.board.length){
+      lines.push('Mean / p95 in ms per frame');
+      for(const [name,values] of [['Graphics worker round trip',this.board],['Draw incl. sync',this.draws],['Of which WebGL sync',this.finish]])
+        lines.push(name+' '+fixed(mean(values))+' / '+fixed(p95(values)));
+    }
+    if(Number.isFinite(underruns)&&Number.isFinite(this.audioStart))lines.push('Audio underruns '+(underruns-this.audioStart));
+    // Indicators only. CPU and graphics overlap. Sync includes driver and queue waits.
+    const hints=[];
+    if(rate<.95){
+      if(excess>=(active/calls-20)/2)hints.push(core>=20
+        ?'The Amiga core alone averages at least its full 20 ms budget.'
+        :'Slow CPU calls account for much of the delay. Check the share over 20 ms.');
+      else if(slip>=(active/calls-20)/2)hints.push('The browser often wakes the CPU worker late. This accounts for much of the slowdown.');
+      else hints.push('The Amiga runs slowly. Check delays between CPU calls as well as CPU work.');
+    }
+    if(!this.board.length)hints.push('No completed game frames during the sample.');
+    else if(mean(this.board)+mean(this.draws)>=40)hints.push(mean(this.board)>mean(this.draws)
+      ?'Graphics processing and messaging take most of the frame work.'
+      :'Drawing and waiting for WebGL take most of the frame work.');
+    if(!hints.length)hints.push('No clear sustained slowdown in these averages. Check the frame gaps or repeat when it slows down.');
+    this.ready(lines.join('\n'),hints.join(' '));
+  }
+}
+
+export function installProfile(scene){
+  const note=document.createElement('p');
+  note.className='small';note.textContent='Performance test · Play for 15 seconds after the intro, then tap View report. Timings stay on this device.';
+  document.getElementById('start').before(note);
+  const badge=document.createElement('button');
+  badge.id='profileBadge';badge.hidden=true;
+  document.getElementById('stage').append(badge);
+  const dialog=document.createElement('dialog');
+  dialog.id='profileReport';dialog.setAttribute('aria-labelledby','profileTitle');
+  dialog.innerHTML=`<h2 id="profileTitle">Performance report</h2>
+    <p></p><textarea readonly aria-label="Timing results" spellcheck="false"></textarea>
+    <div><button class="primary">Copy report</button><button>Close</button></div>`;
+  document.body.append(dialog);
+  const field=dialog.querySelector('textarea'),[copy,close]=dialog.querySelectorAll('button');
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(field.value);copy.textContent='Copied';}
+    catch{field.focus();field.select();copy.textContent='Select Copy';}
+  };
+  close.onclick=()=>dialog.close();
+  badge.onclick=()=>{document.exitPointerLock?.();dialog.showModal();};
+  let current;
+  document.addEventListener('visibilitychange',()=>current?.resetWindow());
+  return {
+    start(network,inRound){
+      badge.hidden=true;badge.disabled=true;copy.textContent='Copy report';
+      const sample=current=new PhoneProfile(network,()=>performance.now(),seconds=>{
+        badge.hidden=false;badge.textContent='Profiling · '+seconds+'s';
+      },(text,hint)=>{
+        field.value=text;dialog.querySelector('p').textContent=hint;
+        badge.disabled=false;badge.hidden=false;badge.textContent='View report';
+        if(scene)scene.onDraw=null;
+      });
+      if(scene)scene.onDraw=now=>sample.pod(now);
+      return {
+        draw:(...args)=>sample.draw(...args),
+        resetWindow:()=>sample.resetWindow(),
+        speed(data,underruns){
+          if(current!==sample||document.hidden||scene?.staged||!inRound())return;
+          sample.speed(data,underruns);
+        },
+      };
+    },
+    stop(){
+      if(scene)scene.onDraw=null;
+      if(!current?.done)badge.hidden=true;
+      current=null;
+    },
+  };
+}

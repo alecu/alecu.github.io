@@ -1,16 +1,16 @@
-import {workerError,stageError} from './errors.js?v=20261229-pods4';
-import {SpeedMeter} from './speed-meter.js?v=20261229-pods4';
-import {Renderer} from './renderer.js';
+import {workerError,stageError} from './errors.js?v=20261229-pods5';
+import {SpeedMeter} from './speed-meter.js?v=20261229-pods5';
+import {Renderer} from './renderer.js?v=20261229-pods5';
 import {NativeRound} from './native-round.js';
 import {RtcMesh} from './rtc-mesh.js';
 class Peer{
-  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261229-pods4');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
+  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261229-pods5');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
   request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
   send(type,data={}){this.worker.postMessage({type,...data});}
   close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
 }
 export class Engine{
-  constructor(canvas,{status,frame,error,audio,networkEvent=()=>{},speed=()=>{}}){this.canvas=canvas;this.onspeed=speed;this.speedMeter=new SpeedMeter();this.speed=null;this.audio=audio;this.status=status;this.onframe=frame;this.onerror=error;this.networkEvent=networkEvent;this.frames=0;this.running=false;this.lastScene=null;this.lastNative=null;this.capture=new URLSearchParams(location.search).has('debug');this.jobs=[];this.jobBytes=0;}
+  constructor(canvas,{status,frame,error,audio,profile=null,networkEvent=()=>{},speed=()=>{}}){this.profile=profile;this.canvas=canvas;this.onspeed=speed;this.speedMeter=new SpeedMeter();this.speed=null;this.audio=audio;this.status=status;this.onframe=frame;this.onerror=error;this.networkEvent=networkEvent;this.frames=0;this.running=false;this.lastScene=null;this.lastNative=null;this.capture=new URLSearchParams(location.search).has('debug');this.jobs=[];this.jobBytes=0;}
   setStage(text){this.stage=text;this.status(text);}
   async start(hdf,romBytes,network=null){
     this.running=true;this.network=network;this.round=network?new NativeRound():null;this.lastTelemetry=0;
@@ -43,7 +43,7 @@ export class Engine{
         }});
         bootNetwork={...network,rtcPort:this.rtc.workerPort};transfer.push(this.rtc.workerPort);
       }
-      await this.cpu.request('boot',{zip,rom:romBytes,network:bootNetwork},transfer);
+      await this.cpu.request('boot',{zip,rom:romBytes,network:bootNetwork,profile:!!this.profile},transfer);
     }catch(error){throw stageError(error,this.stage);}
   }
   async event(data){
@@ -56,7 +56,8 @@ export class Engine{
         const result=await this.hle.request('board',{bytes:data.bytes},[data.bytes]);
         const decoded=performance.now();
         if(result.operation===2){
-          const counts=await this.renderer.draw(result.native);
+          const counts=await this.renderer.draw(result.native,!!this.profile);
+          this.profile?.draw(decoded-begin,performance.now()-decoded,this.renderer.finishMs);
           this.canvas.dataset.scene=JSON.stringify({ordinal:result.ordinal,update:data.update,view:result.scene.view,packet:result.packet_sha256,objects:result.native.object_count,commands:result.native.command_count});
           this.canvas.dataset.diagnostics=JSON.stringify({cpu:this.heartbeat,hleMs:decoded-begin,drawMs:performance.now()-decoded,frames:this.frames+1});
           clearTimeout(this.bootWatch);this.frames++;this.lastScene=result.scene;this.lastNative=result.native;this.onframe({ordinal:result.ordinal,counts});
@@ -71,7 +72,7 @@ export class Engine{
         }
         this.cpu.send('ack',{id:data.id,ready:result.ready});
       }else if(data.type==='error'){this.errorDetails=data;throw workerError(data);}
-      else if(data.type==='speed'){this.speed=this.speedMeter.add(data);this.onspeed(this.speed);}
+      else if(data.type==='speed'){this.speed=this.speedMeter.add(data);this.onspeed(this.speed);this.profile?.speed(data,this.audio?.stats.underruns);}
       else if(data.type==='heartbeat'){this.heartbeat=data;this.canvas.dataset.heartbeat=JSON.stringify(data);}
       else if(data.type==='guest-identity'&&this.round)this.networkEvent({type:'telemetry',telemetry:{kind:'guest-identity',...data}});
       else if(data.type==='guest-log'&&this.round){const report=this.round.observeLog(data.text);this.networkEvent({type:'telemetry',telemetry:{kind:'guest-log',epoch:data.epoch,text:data.text}});if(report)this.networkEvent({type:'native',native:report});}
@@ -85,7 +86,7 @@ export class Engine{
     this.lastInputBits=state.bits;this.cpu?.send('input',{state});
   }}
   roundStart(at){this.cpu?.send('round-start',{at});}
-  pause(paused){if(this.network)return;this.paused=paused;this.audio?.pause(paused);this.cpu?.send('pause',{paused});}
+  pause(paused){if(this.network)return;this.paused=paused;this.profile?.resetWindow();this.audio?.pause(paused);this.cpu?.send('pause',{paused});}
   async diagnostics(){
     const encode=buffer=>{const bytes=new Uint8Array(buffer),parts=[];for(let i=0;i<bytes.length;i+=32768)parts.push(String.fromCharCode(...bytes.subarray(i,i+32768)));return btoa(parts.join(''));};
     return {scope:'Private original-game diagnostic; no ROM or disk image',frames:this.frames,cpu:await this.inspect(),

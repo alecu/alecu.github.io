@@ -177,3 +177,16 @@ body.scene-stage #loading .spinner { width: 28px; height: 28px; }
 body.scene-stage #loadingText { padding: .5rem 1rem; border-radius: 2rem; background: #111a21dc; }
 body.scene-stage.playing #setup { z-index: 7; } /* the menu, opened while waiting for the round */
 body.scene-stage #hint, body.scene-stage #touchControls, body.scene-stage #motionToggle, body.scene-stage #cameraToggle, body.scene-stage #cameraPanel { z-index: 6; }
+
+/* Local performance test, enabled with ?profile=1. */
+#profileBadge { position: absolute; z-index: 8; top: .5rem; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-ink); font-size: .82rem; padding: .58rem .85rem; white-space: nowrap; }
+#profileBadge:disabled { pointer-events: none; background: #101b24ee; color: #fff; opacity: 1; }
+#profileReport { box-sizing: border-box; width: min(94vw, 31rem); max-height: 92dvh; border: 1px solid var(--line); border-radius: 14px; background: #111a21; color: #eef4f8; padding: 1rem; }
+#profileReport::backdrop { background: #000b; }
+#profileReport h2 { margin: 0; font-size: 1.15rem; }
+#profileReport p { font-size: .9rem; line-height: 1.4; margin: .7rem 0; }
+#profileReport textarea { box-sizing: border-box; width: 100%; height: min(43dvh, 20rem); resize: none; padding: .6rem; color: #e5edf2; background: #080f15; border: 1px solid var(--line); border-radius: 6px; font: .78rem/1.55 ui-monospace, monospace; }
+#profileReport div { display: flex; gap: .6rem; margin-top: .65rem; }
+@media (max-width: 440px) and (orientation: portrait) {
+  body.playing #profileBadge { top: 3.65rem; }
+}

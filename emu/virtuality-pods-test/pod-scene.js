@@ -7,7 +7,7 @@
 // round ends the camera backs out of the headset and returns to the four pods.
 // Decoration only: the pod cards below it carry the same information as text.
 import {buildPod,POD_LAYOUT,podMatrix,overviewPose,focusPose,swingPose,behindPose,pairPose,insidePose,windowProjection,lookAt,multiply,chainPose,ease,lerpRect,length,sub,
-  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261229-pods4';
+  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261229-pods5';
 
 // The same meshes and two small procedural textures serve all four stations.
 // Generate the artwork once, with mipmaps for the distant room view.
@@ -358,5 +358,6 @@ export class PodScene{
       const m=Math.min(1,Math.max(0,pose.merge??0));gl.uniform1f(S.uniforms.uOffset,EYE_SEP/2/SCREEN_W*(1-m*m*(3-2*m)));
       bind(S,this.mesh.screen);gl.drawElements(gl.TRIANGLES,this.mesh.screen.count,gl.UNSIGNED_SHORT,0);
     }
+    this.onDraw?.(now);
   }
 }

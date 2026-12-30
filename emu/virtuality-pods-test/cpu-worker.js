@@ -1,11 +1,12 @@
 /* Browser worker frontend for the separately licensed GPL-2 PUAE core. */
 let M, tracker, latch, clock, wire, pacer, timer, paused=true, failed=false, frame=0, completed=0, updates=0;
 let observedLog='',lastWireStatsAt=-Infinity,lastSpeedMs=-Infinity;
+let profile=null,wakeAt=null;
 let tickBegin=null,lastTickBegin=null;const tickTiming={lastTickMs:0,maxTickMs:0,maxTickGapMs:0};
 let input={poses:[[0,0,0,0,0,0],[0,0,0,-180,0,0]],bits:0}, applied=0;
 const log=[];let tickTotal=0;const audioStats={frames:0,nonzero:0,peak:0};
-const version=new URL(self.location.href).searchParams.get('v')||'20261229-pods4';
-const errorsReady=import('./errors.js?v=20261229-pods4');
+const version=new URL(self.location.href).searchParams.get('v')||'20261229-pods5';
+const errorsReady=import('./errors.js?v=20261229-pods5');
 function message(type,data={}){self.postMessage({type,...data});}
 async function fail(error){if(failed)return;failed=true;clearTimeout(timer);wire?.close();const {describeError}=await errorsReady;const errorInfo=describeError(error,'Running the Amiga');errorInfo.details+='\n\nRuntime diagnostics\n'+JSON.stringify({frame,updates,tickTiming,currentTickMs:tickBegin===null?null:performance.now()-tickBegin,network:wire?.failureStats??wire?.stats()},null,2);message('error',{error:errorInfo.summary,errorInfo,log});}
 function trace(line){line=String(line);log.push(line);if(log.length>100)log.shift();if(/Virtuality browser|FAILED|Illegal instruction/.test(line))message('log',{line});}
@@ -36,13 +37,17 @@ function tick(){
   if(paused||failed)return;
   try{
     const begin=performance.now();tickBegin=begin;if(lastTickBegin!==null)tickTiming.maxTickGapMs=Math.max(tickTiming.maxTickGapMs,begin-lastTickBegin);lastTickBegin=begin;wire?.pump();M._vt_clock(clock.sample(begin));updates=M._vt_logic_updates();
+    if(profile&&wakeAt!==null)profile.timerSlipMs+=begin-wakeAt;
     // Display only: core calls completed by this active time (speed-meter.js).
-    if(clock.elapsed-lastSpeedMs>=1000){lastSpeedMs=clock.elapsed;self.postMessage({type:'speed',frame,activeMs:clock.elapsed,updates});}
+    if(clock.elapsed-lastSpeedMs>=1000){lastSpeedMs=clock.elapsed;self.postMessage({type:'speed',frame,activeMs:clock.elapsed,updates,profile});}
     buttons();
     tracker.poses=input.poses;
     const next=tracker.next(begin,M._vt_serial_rx_count());
     if(next){const p=M._malloc(next.length);M.HEAPU8.set(next,p);const ok=M._vt_serial_rx(p,next.length);M._free(p);if(!ok)throw Error('Tracker receive queue overflow');}
-    M._wasm_tick();++frame;updates=M._vt_logic_updates();
+    const coreStart=profile?performance.now():0;
+    M._wasm_tick();
+    if(profile)profile.coreMs+=performance.now()-coreStart;
+    ++frame;updates=M._vt_logic_updates();
     const audioN=M._wasm_get_audio_accum_count();
     if(audioN){
       const left=new Float32Array(M.HEAPU8.buffer,M._wasm_get_audio_accum_L(),audioN).slice(),right=new Float32Array(M.HEAPU8.buffer,M._wasm_get_audio_accum_R(),audioN).slice();
@@ -60,9 +65,16 @@ function tick(){
     const id=M._vt_job_take();
     if(id){const bytes=M.HEAPU8.slice(M._vt_job_ptr(),M._vt_job_ptr()+M._vt_job_length()).buffer;self.postMessage({type:'board',id,update:M._vt_job_update(),bytes},[bytes]);}
     tickTiming.lastTickMs=performance.now()-begin;tickTiming.maxTickMs=Math.max(tickTiming.maxTickMs,tickTiming.lastTickMs);tickTotal+=tickTiming.lastTickMs;tickBegin=null;
+    // Cumulative counters let the page subtract two matching active-time samples.
+    if(profile){
+      profile.workMs+=tickTiming.lastTickMs;
+      if(tickTiming.lastTickMs>20){profile.late++;profile.excessMs+=tickTiming.lastTickMs-20;}
+    }
     if(wire&&performance.now()-lastWireStatsAt>=1000){lastWireStatsAt=performance.now();wire.json({type:'stats',frame,updates,activeMs:clock.elapsed,tickTiming:{...tickTiming},pal:{lagMs:pacer.lagMs,maxLagMs:pacer.maxLagMs},...wire.stats()});}
     if(frame%100===0){const pal=pacer?{lagMs:pacer.lagMs,maxLagMs:pacer.maxLagMs}:undefined;const stats={frame,memory:M.HEAPU8.byteLength,serialBaud:tracker.baud,completed,updates,updateHz:M._vt_update_hz(),activeMs:clock.elapsed,audio:{...audioStats},tickMs:tickTotal/100,pal,network:wire?.stats()};message('heartbeat',stats);tickTotal=0;}
-    timer=setTimeout(tick,wire?pacer.delay(performance.now()):Math.max(0,20-(performance.now()-begin)));
+    const scheduled=performance.now(),delay=wire?pacer.delay(scheduled):Math.max(0,20-(scheduled-begin));
+    if(profile)wakeAt=scheduled+delay;
+    timer=setTimeout(tick,delay);
   }catch(error){fail(error);}
 }
 self.onmessage=async({data})=>{
@@ -92,6 +104,7 @@ self.onmessage=async({data})=>{
         M._sw_enable(1);wire=new WireClient(M,data.network,{error:fail,closed:reason=>{paused=true;clearTimeout(timer);message('round-closed',{reason});}});await wire.open();
       }
       if(!M.ccall('wasm_boot','number',['string'],['']))throw Error('Amiga core could not start');
+      if(data.profile)profile={workMs:0,coreMs:0,late:0,excessMs:0,timerSlipMs:0};
       paused=false;clock.resume(performance.now());tick();message('reply',{request:data.request,result:true});
     }else if(data.type==='input'){
       input=data.state;if(latch)latch.update(input.bits,updates,input.force);
@@ -103,7 +116,7 @@ self.onmessage=async({data})=>{
     }else if(data.type==='pause'){
       if(wire)throw Error('Shared rounds cannot be paused locally');
       if(data.paused)clock.pause(performance.now());else clock.resume(performance.now());
-      paused=data.paused;M._wasm_reset_audio_accum();clearTimeout(timer);latch.clear();input.bits=0;buttons();if(!paused)tick();
+      wakeAt=null;paused=data.paused;M._wasm_reset_audio_accum();clearTimeout(timer);latch.clear();input.bits=0;buttons();if(!paused)tick();
     }else if(data.type==='inspect'){
       const files={};for(const path of ['startup.log','nm.log']){try{files[path]=M.FS.readFile('/uae_system/dh0/'+path,{encoding:'utf8'});}catch{}}
       message('reply',{request:data.request,result:{files,frame,completed,updates,updateHz:M._vt_update_hz(),activeMs:clock.elapsed,log,memory:M?.HEAPU8.byteLength,network:wire?.stats()}});
