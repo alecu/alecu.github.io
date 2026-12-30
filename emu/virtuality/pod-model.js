@@ -2,7 +2,7 @@
 // and camera poses for the 3-D lobby view. Plain math with no WebGL, so tests
 // can check that the headset's screens land exactly on the game view.
 //
-// Units are metres and y is up. Each pod's front (the tall column) faces +z,
+// Units are metres and y is up. Each pod's entrance (the step) faces +z,
 // toward the room camera, and so does the headset worn at head height. The
 // headset is modelled in its own coordinates, looking along -z, and turned to
 // face the room by HELMET_FRAME. The camera enters it from behind, through the
@@ -11,11 +11,6 @@
 export const GAME_ASPECT=416/280;
 export const TAN=Math.tan(20*Math.PI/180); // vertical half-angle tangent of the room camera
 // Headset coordinates: about 1.3 times life size so it reads at room-view distance.
-// The head shell is an ellipsoid round the head, open within `opening` of an
-// axis pointing back and down by `tilt`.
-export const HEAD={center:[0,1.645,.07],radii:[.155,.125,.18],tilt:40*Math.PI/180,opening:75*Math.PI/180};
-// The visor box in front of the eyes, back to front: [z, top, bottom, width].
-export const VISOR=[[.03,1.735,1.535,.3],[-.05,1.73,1.525,.31],[-.13,1.72,1.535,.31],[-.19,1.71,1.556,.3],[-.235,1.7,1.585,.28],[-.262,1.686,1.615,.24]];
 // One screen per eye inside the visor, side by side; the game image is shown on both.
 export const SCREEN_CENTER=[0,1.625,-.17];
 export const SCREEN_W=.085,SCREEN_H=SCREEN_W/GAME_ASPECT;
@@ -84,13 +79,13 @@ export function projectToCanvas(viewProjection,p,cw,ch){
 }
 
 // Pods stand in a shallow arc, each turned toward the room camera.
-export const POD_LAYOUT=[[-3.45,-.55],[-1.15,0],[1.15,0],[3.45,-.55]].map(([x,z],i)=>({node:i+1,position:[x,0,z],angle:Math.atan2(-x,9.5-z)}));
+export const POD_LAYOUT=[[-2.94,-.44],[-.98,0],[.98,0],[2.94,-.44]].map(([x,z],i)=>({node:i+1,position:[x,0,z],angle:Math.atan2(-x,7.5-z)}));
 export function podMatrix(node){const pod=POD_LAYOUT[node-1];return multiply(translation(pod.position),rotationY(pod.angle));}
 export const podPoint=(node,local)=>transformPoint(podMatrix(node),local);
 
 // Camera poses: eye, target, the view window and its half-angle tangent.
 export function overviewPose(win,sway=0){
-  const aspect=win.w/win.h,D=Math.max(4.7/(TAN*aspect)+.9,1.3/TAN+.9,6);
+  const aspect=win.w/win.h,D=Math.max(3.92/(TAN*aspect)+.65,1.3/TAN+.9,5.1);
   return {eye:[sway,.78+D*.17,D-.2],target:[0,.78,-.2],tan:TAN,win};
 }
 // Far enough that a sphere round the whole pod fits the narrower field of view,
@@ -166,151 +161,322 @@ export function cylinder(b,{r0,r1=r0,h,y0=0,seg=32,caps=true,arc=[0,2*Math.PI]},
   }
   b.transform(start,m);
 }
-export function torus(b,{R,r,seg=48,tube=12,arc=[0,2*Math.PI]},m=IDENTITY){
-  const start=b.count,grid=[];
-  for(let i=0;i<=seg;i++){
-    const u=arc[0]+(arc[1]-arc[0])*i/seg,row=[];
-    for(let j=0;j<=tube;j++){const v=2*Math.PI*j/tube,n=[Math.cos(v)*Math.cos(u),Math.sin(v),Math.cos(v)*Math.sin(u)];row.push(b.vertex([(R+r*Math.cos(v))*Math.cos(u),r*Math.sin(v),(R+r*Math.cos(v))*Math.sin(u)],n));}
-    grid.push(row);
-  }
-  for(let i=0;i<seg;i++)for(let j=0;j<tube;j++)b.quad(grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]);
-  b.transform(start,m);
-}
-export function box(b,{size:[w,h,d],center:[x,y,z]},m=IDENTITY){
-  const start=b.count,hx=w/2,hy=h/2,hz=d/2;
-  for(const [axis,sign] of [[0,1],[0,-1],[1,1],[1,-1],[2,1],[2,-1]]){
-    const n=[0,0,0];n[axis]=sign;const u=(axis+1)%3,v=(axis+2)%3,half=[hx,hy,hz],ids=[];
-    for(const [su,sv] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const p=[0,0,0];p[axis]=sign*half[axis];p[u]=su*half[u];p[v]=sv*half[v];ids.push(b.vertex([p[0]+x,p[1]+y,p[2]+z],n));}
-    b.quad(...ids);
-  }
-  b.transform(start,m);
-}
-// Ellipsoid shell around the +z axis, open within `opening` of that axis.
-// `select` gets each quad's centre (after `m`) and direction and keeps the
-// quads it accepts, so the shell can be cut and split between materials.
-export function shell(b,{radii:[rx,ry,rz],opening,seg=40,rings=22,select=()=>true},m=IDENTITY){
-  const start=b.count,grid=[],dir=(a,c)=>[Math.sin(a)*Math.cos(c),Math.sin(a)*Math.sin(c),Math.cos(a)];
-  for(let i=0;i<=rings;i++){
-    const a=opening+(Math.PI-opening)*i/rings,row=[];
-    for(let j=0;j<=seg;j++){const d=dir(a,2*Math.PI*j/seg);row.push(b.vertex([rx*d[0],ry*d[1],rz*d[2]],normalize([d[0]/rx,d[1]/ry,d[2]/rz])));}
-    grid.push(row);
-  }
-  for(let i=0;i<rings;i++)for(let j=0;j<seg;j++){
-    const d=dir(opening+(Math.PI-opening)*(i+.5)/rings,2*Math.PI*(j+.5)/seg);
-    if(!select(transformPoint(m,[rx*d[0],ry*d[1],rz*d[2]]),d))continue;
-    b.quad(grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]);
-  }
-  b.transform(start,m);
-}
-// A tube through rounded-rectangle sections [z, top, bottom, width], listed
-// back to front: open at the back and closed by a flat cap at the front.
-// Each corner is `steps` facets and each straight side `edge` facets.
-// `select` gets each face's centre and keeps the faces it accepts.
-export function loft(b,{sections,corner=.05,steps=4,edge=1,select=()=>true},m=IDENTITY){
-  const start=b.count,K=4*(steps+edge);
-  const rings=sections.map(([z,top,bottom,width])=>{
-    const h=(top-bottom)/2,w=width/2,yc=(top+bottom)/2,r=Math.min(corner,h*.9,w*.9),ring=[];
-    const corners=[[1,1,0],[-1,1,.5],[-1,-1,1],[1,-1,1.5]];
-    corners.forEach(([sx,sy,a0],c)=>{
-      for(let k=0;k<=steps;k++){const a=(a0+.5*k/steps)*Math.PI;ring.push({p:[sx*(w-r)+r*Math.cos(a),yc+sy*(h-r)+r*Math.sin(a),z],out:[Math.cos(a),Math.sin(a),0]});}
-      // `edge` - 1 more points along the straight side to the next corner.
-      const last=ring[ring.length-1],[nx,ny,na]=corners[(c+1)%4],a=na*Math.PI,next=[nx*(w-r)+r*Math.cos(a),yc+ny*(h-r)+r*Math.sin(a),z];
-      for(let k=1;k<edge;k++)ring.push({p:last.p.map((v,i)=>v+(next[i]-v)*k/edge),out:last.out});
-    });
-    return ring;
-  }),n=rings.length;
-  const ids=rings.map((ring,i)=>ring.map((v,j)=>{
-    const along=sub(rings[Math.min(n-1,i+1)][j].p,rings[Math.max(0,i-1)][j].p),round=sub(ring[(j+1)%K].p,ring[(j+K-1)%K].p);
-    let normal=normalize(cross(round,along));if(dot(normal,v.out)<0)normal=scale(normal,-1);
-    return b.vertex(v.p,normal);
+// Join successive closed contours. Average unit tangents, so that a narrow
+// bevel next to a long side still catches the light. Rows run along the
+// object, columns around it. A repeated end row closes a hollow moulding.
+function skin(b,rows,closed=false){
+  const tangent=(a,p,c)=>normalize(add(normalize(sub(p,a)),normalize(sub(c,p))));
+  const last=rows.length-1,K=rows[0].length;
+  const ids=rows.map((row,i)=>row.map((p,j)=>{
+    const across=tangent(row[(j+K-1)%K],p,row[(j+1)%K]);
+    const along=tangent(rows[i?i-1:closed?last-1:0][j],p,rows[i<last?i+1:closed?1:last][j]);
+    return b.vertex(p,normalize(cross(across,along)));
   }));
-  const centre=(...ps)=>scale(ps.reduce(add,[0,0,0]),1/ps.length);
-  for(let i=0;i<n-1;i++)for(let j=0;j<K;j++){
+  for(let i=0;i<last;i++)for(let j=0;j<K;j++){
     const k=(j+1)%K;
-    if(select(centre(rings[i][j].p,rings[i][k].p,rings[i+1][j].p,rings[i+1][k].p)))b.quad(ids[i][j],ids[i][k],ids[i+1][k],ids[i+1][j]);
+    b.quad(ids[i][j],ids[i][k],ids[i+1][k],ids[i+1][j]);
   }
-  const front=rings[n-1],[z,top,bottom]=sections[n-1],c=[0,(top+bottom)/2,z],cap=b.vertex(c,[0,0,-1]),rim=front.map(v=>b.vertex(v.p,[0,0,-1]));
-  for(let j=0;j<K;j++)if(select(centre(c,front[j].p,front[(j+1)%K].p)))b.triangle(cap,rim[j],rim[(j+1)%K]);
-  b.transform(start,m);
-}
-// A round tube along `points`; with `ribs` every other ring is that much
-// thicker, for the corrugated cable conduit.
-export function tube(b,{points,radius,sides=8,ribs=0},m=IDENTITY){
-  const start=b.count,rings=[];
-  for(let i=0;i<points.length;i++){
-    const t=normalize(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)])),n=normalize(Math.abs(t[1])>.95?cross(t,[1,0,0]):cross(t,[0,1,0])),bn=cross(t,n),row=[],r=radius*(1+(i%2?ribs:0));
-    for(let j=0;j<=sides;j++){const a=2*Math.PI*j/sides,d=add(scale(n,Math.cos(a)),scale(bn,Math.sin(a)));row.push(b.vertex(add(points[i],scale(d,r)),d));}
-    rings.push(row);
-  }
-  for(let i=0;i<rings.length-1;i++)for(let j=0;j<sides;j++)b.quad(rings[i][j],rings[i+1][j],rings[i+1][j+1],rings[i][j+1]);
-  b.transform(start,m);
-}
-const bezier=(p0,p1,p2,n)=>Array.from({length:n+1},(_,i)=>{const t=i/n;return add(add(scale(p0,(1-t)**2),scale(p1,2*t*(1-t))),scale(p2,t*t));});
-
-// One pod, after the photographed 1000CS: a round base with a tread plate,
-// a waist-high ring on three leaning legs and a tall front column, the
-// headset with its cables, and the hand controller resting on the ring.
-// Accent parts take the pod's colour: the ring's outer band, the column's
-// stripe, and the headset's visor cap and forehead pad.
-export function buildPod(){
-  const body=new MeshBuilder(),accent=new MeshBuilder(),plate=new MeshBuilder(),inner=new MeshBuilder(),screen=new MeshBuilder();
-  cylinder(body,{r0:1,h:.14,seg:48});
-  torus(body,{R:.95,r:.055,seg:48,tube:10},translation([0,.14,0]));
-  cylinder(plate,{r0:.86,h:.012,y0:.14,seg:48});
-  torus(body,{R:.66,r:.075,seg:56,tube:12},translation([0,1.02,0]));
-  cylinder(accent,{r0:.742,h:.07,y0:.985,seg:56,caps:false});
-  for(const a of [Math.PI*.62,Math.PI,Math.PI*1.38]){
-    const from=[Math.sin(a)*.88,.14,Math.cos(a)*.88],to=[Math.sin(a)*.7,.99,Math.cos(a)*.7];
-    cylinder(body,{r0:.085,r1:.06,h:length(sub(to,from)),seg:16},alignY(from,to));
-  }
-  box(body,{size:[.44,.92,.26],center:[0,.6,.78]});
-  cylinder(body,{r0:.22,h:.26,seg:24,arc:[0,Math.PI]},multiply(translation([0,1.06,.91]),rotationX(-Math.PI/2)));
-  box(accent,{size:[.075,.62,.012],center:[0,.58,.916]});
-  const grip=alignY([.6,1.095,.23],[.58,1.2,.2]);
-  box(body,{size:[.045,.13,.055],center:[0,.065,0]},grip);
-  box(body,{size:[.05,.04,.09],center:[0,.14,.03]},grip);
-  buildVisette({body,accent,plate,inner,screen});
-  return {body,accent,plate,inner,screen};
 }
 
-// The Visette headset of the 1000 series, after photographs of the 1000CS:
-// a head shell open at the back and below; a long visor box over the eyes
-// whose top front is a coloured cap with ribs at its rear edge; a grey vent
-// band with slots across the visor's front; the optics housing sloping back
-// toward the face; tall ear panels with buttons; a knob on the crown; a loop
-// handle round the back; two corrugated cables down to the ring. Built in
-// headset coordinates and turned by HELMET_FRAME.
-function buildVisette(parts){
-  const starts=Object.fromEntries(Object.entries(parts).map(([k,b])=>[k,b.count]));
-  const {body,accent,plate,inner,screen}=parts;
-  // The face below the visor is open, and so is the shell where the visor joins it.
-  const head=multiply(translation(HEAD.center),rotationX(HEAD.tilt));
-  shell(body,{radii:HEAD.radii,opening:HEAD.opening,seg:36,rings:18,select:p=>!(p[2]<-.01&&p[1]<1.722)},head);
-  // The cap covers the visor's top and sides down to the vent band, from just ahead of the ribs.
-  const capEdge=-.115,cap=p=>p[2]<capEdge&&p[1]>1.648;
-  const zs=[...new Set([...VISOR.flatMap(([z],i)=>i?[0,1,2].map(k=>VISOR[i-1][0]+(z-VISOR[i-1][0])*k/3):[]),VISOR[VISOR.length-1][0],capEdge])].sort((a,b)=>b-a);
-  const sections=zs.map(z=>{const i=Math.max(1,VISOR.findIndex(([zz])=>zz<=z)),[z0,...a]=VISOR[i-1],[z1,...c]=VISOR[i],f=(z-z0)/(z1-z0);return [z,...a.map((v,k)=>v+(c[k]-v)*f)];});
-  loft(body,{sections,edge:4,select:p=>!cap(p)});
-  loft(accent,{sections,edge:4,select:cap});
-  for(const z of [-.122,-.134,-.146]){const [,top]=sections.find(([zz])=>zz<=z);box(body,{size:[.2,.006,.006],center:[0,top+.002,z]});}
-  box(plate,{size:[.2,.032,.006],center:[0,1.637,-.2648]});
-  for(let k=0;k<6;k++)box(body,{size:[.008,.022,.004],center:[-.075+.03*k,1.637,-.2685]});
-  box(accent,{size:[.15,.02,.03],center:[0,1.746,0]});
+// Rounded rectangular cross-sections [z, centre y, width, height, corner radius].
+// Optional mapping bends the moulding around the waist rail or up a pillar.
+function mould(b,sections,map=p=>p,{steps=4,open=false}={}){
+  const rows=sections.map(([z,y,w,h,radius])=>{
+    const r=Math.min(radius,w*.49,h*.49);
+    const row=[];
+    for(let c=0;c<4;c++)for(let i=0;i<=steps;i++){
+      const a=(c+i/steps)*Math.PI/2;
+      row.push(map([(c===0||c===3?1:-1)*(w/2-r)+r*Math.cos(a),
+        y+(c<2?1:-1)*(h/2-r)+r*Math.sin(a),z]));
+    }
+    return row;
+  });
+  skin(b,rows);
+  for(const i of open?[0]:[0,rows.length-1]){
+    const [z,y]=sections[i],centre=map([0,y,z]),row=rows[i];
+    const n=normalize(sub(centre,map([0,y,z+(i?-.001:.001)])));
+    const m=b.vertex(centre,n),edge=row.map(p=>b.vertex(p,n));
+    edge.forEach((v,j)=>b.triangle(m,v,edge[(j+1)%edge.length]));
+  }
+}
+
+function block(b,[x,y,z],[w,h,d],r,m=IDENTITY){
+  const e=Math.min(r*.55,d*.35);
+  mould(b,[[-d/2,0,w-e,h-e,r-e/2],[-d/2+e,0,w,h,r],
+    [d/2-e,0,w,h,r],[d/2,0,w-e,h-e,r-e/2]],
+    p=>transformPoint(m,add(p,[x,y,z])),{steps:3});
+}
+
+const polar=(a,r,y)=>[Math.sin(a)*r,y,Math.cos(a)*r];
+const turn=([x,y,z])=>[x,z,-y];
+const range=(n,f)=>Array.from({length:n},(_,i)=>f(i/n,i));
+function lathe(b,profile,map=p=>p,segments=64){
+  skin(b,[...profile,profile[0]].map(([r,y])=>range(segments,t=>map(polar(t*2*Math.PI,r,y)))),true);
+}
+
+// Keep the tube frame continuous through vertical tangents and tight bends.
+function tube(b,points,radius,sides=8,ribs=0){
+  let axis;
+  const rows=points.map((p,i)=>{
+    const t=normalize(sub(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]));
+    axis=normalize(cross(t,axis?cross(axis,t):Math.abs(t[1])>.95?[1,0,0]:[0,1,0]));
+    const other=cross(t,axis),r=radius*(i%2?1+ribs:1);
+    return range(sides,u=>add(p,add(scale(axis,r*Math.cos(u*2*Math.PI)),scale(other,r*Math.sin(u*2*Math.PI)))));
+  });
+  // Offset alternating rows to give each corrugation a steeper flank.
+  if(ribs){
+    for(let i=1;i<rows.length-1;i+=2){
+      const crest=rows[i],next=rows[i+1];
+      rows[i]=crest.map((p,j)=>lerp3(p,next[j],.34));
+    }
+  }
+  skin(b,rows);
+}
+function curve(points,steps){
+  const p=i=>points[Math.max(0,Math.min(points.length-1,i))];
+  return [...points.slice(1).flatMap((_,i)=>range(steps,t=>catmull(p(i-1),p(i),p(i+1),p(i+2),t))),points.at(-1)];
+}
+
+// Atlas rows, from the top: impressed wordmark, upright pillar graphics,
+// side panel graphics and warning. Each patch follows the plastic beneath it.
+function label(b,band,cols,rows,point){
+  for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
+    const u=j/cols,v=i/rows,p=point(u,v);
+    const n=normalize(cross(sub(point(u+.001,v),p),sub(p,point(u,v+.001))));
+    // Turn the tall CYBER panel sideways in the atlas. Matching texel
+    // density on both axes keeps the fine outlines intact in the mipmaps.
+    const uv=band===1?[1-v,(band+u)/4]:band===3?[.375+.25*u,(band+v)/4]:[u,(band+v)/4];
+    const k=b.vertex(p,n,uv);
+    if(i&&j)b.quad(k-cols-2,k-cols-1,k,k-1);
+  }
+}
+
+function buildBase({body,inner,tread,plate,print}){
+  // Recessed plinth, five horizontal cooling louvres and the projecting lip.
+  cylinder(inner,{r0:.544,r1:.56,h:.226,seg:64});
+  lathe(body,[[.51,0],[.537,0],[.55,.012],[.558,.068],[.55,.074],[.51,.074]]);
+  for(let i=0;i<5;i++){
+    const y=.074+.026*i,r=.564+.003*i;
+    lathe(body,[[.54,y],[r,y],[r+.004,y+.005],[r+.003,y+.012],[.54,y+.018]]);
+  }
+  // The coaming rises at the rear and scoops down over the front threshold.
+  const rise=a=>.105*(1-Math.cos(a))+.096*ease(Math.min(1,Math.max(0,(Math.abs(a)-.24)/.19)));
+  const rim=[[.48,.21,0],[.567,.197,0],[.598,.212,0],[.617,.244,0],[.62,.281,.1],
+    [.609,.31,.75],[.588,.321,1],[.575,.324,1],[.52,.324,1],[.504,.313,.95],[.504,.296,0],[.48,.28,0]];
+  skin(body,[...rim,rim[0]].map(([r,y,k])=>range(96,t=>{
+    const a=(2*t-1)*Math.PI;
+    return polar(a,r,y+rise(a)*k);
+  })),true);
+  cylinder(inner,{r0:.508,y0:.272,h:.035,seg:64});
+  cylinder(tread,{r0:.492,y0:.298,h:.013,seg:64});
   for(const s of [-1,1]){
-    const ear=multiply(translation([s*.175,1.585,.03]),rotationX(.2));
-    box(body,{size:[.04,.17,.15],center:[0,0,0]},ear);
-    for(let k=0;k<3;k++)box(plate,{size:[.006,.014,.02],center:[s*.022,-.03,-.04+.035*k]},ear);
+    cylinder(plate,{r0:.023,h:.003,y0:.311,seg:12},translation([s*.32,0,.28]));
+    cylinder(inner,{r0:.011,h:.004,y0:.311,seg:10},translation([s*.32,0,.28]));
+    label(print,2,22,4,(u,v)=>polar(s*1.62+(u-.5)*.9,.621-.004*(1-v),.386-v*.103));
   }
-  cylinder(body,{r0:.022,h:.045,y0:1.755,seg:16},translation([0,0,.06]));
-  tube(body,{points:Array.from({length:25},(_,i)=>{const a=-Math.PI/2+Math.PI*i/24;return [.165*Math.sin(a),1.65+.07*Math.cos(a),.03+.25*Math.cos(a)];}),radius:.016,sides:8});
-  for(const points of [bezier([.165,1.53,.09],[.2,1.3,.4],[.227,1.095,.62],36),bezier([.18,1.56,.1],[.3,1.33,.33],[.345,1.095,.56],36)])
-    tube(body,{points,radius:.012,sides:7,ribs:.25});
-  // Behind the eye screens: a dark panel across the visor.
-  box(inner,{size:[.24,.12,.004],center:[0,1.627,-.176]});
-  // One quad spans both eye screens; its texture coordinates are positions in
-  // screen widths and heights from the centre, and the screen shader cuts out
-  // the two images and slides them together as they merge.
+  // Brushed sill and a separate shallow oval tread in front of the entrance.
+  block(plate,[0,.326,.555],[.342,.015,.116],.007);
+  const step=([x,y,z])=>[x,y,.596+z*.69];
+  lathe(body,[[.32,.005],[.372,.005],[.38,.018],[.38,.066],[.401,.089],[.405,.116],
+    [.397,.139],[.38,.154],[.356,.157],[.35,.143],[.32,.14]],step,48);
+  const start=tread.count;
+  cylinder(tread,{r0:.359,y0:.122,h:.035,seg:48});
+  for(let i=start*3;i<tread.positions.length;i+=3){
+    tread.positions[i+2]=.596+.69*tread.positions[i+2];
+    const [x,y,z]=tread.normals.slice(i,i+3);
+    const n=normalize([x,y,z/.69]);
+    for(let k=0;k<3;k++)tread.normals[i+k]=n[k];
+  }
+}
+
+function buildPillars({body,inner,plate,print}){
+  // Two bowed cheeks straddle the entrance. The third carries the harness.
+  // y, centre radius, width, depth, corner radius
+  const profile=[[0,.554,.318,.197,.06],[.018,.554,.333,.213,.064],
+    [.19,.573,.35,.235,.071],[.48,.587,.368,.257,.08],[.74,.58,.349,.243,.073],
+    [.965,.562,.31,.208,.058],[1.048,.55,.287,.188,.052]];
+  const crown=[[1.062,.548,.285,.186,.053],[1.147,.542,.268,.177,.055],
+    [1.183,.541,.246,.162,.056],[1.215,.54,.199,.141,.054],
+    [1.239,.537,.123,.107,.044],[1.246,.535,.058,.072,.026]];
+  for(const a of [-.94,.94,Math.PI]){
+    const m=rotationY(a),at=p=>transformPoint(m,p);
+    const moulding=sections=>mould(body,sections.map(([y,r,w,d,c])=>[y,-r,w,d,c]),p=>at(turn(p)));
+    moulding(profile);
+    for(let i=0;i<3;i++){
+      const y=1.044+.028*i,r=.55-.002*i,w=.287-.004*i;
+      moulding([[y,r,w-.008,.177,.05],[y+.007,r,w+.005,.193,.05],
+        [y+.016,r,w+.005,.193,.05],[y+.026,r,w-.008,.177,.05]]);
+    }
+    moulding(crown);
+    // Interpolate the front of the ABS along the same section boundaries.
+    const face=(sections,y)=>{
+      const i=Math.max(1,sections.findIndex(row=>row[0]>=y));
+      const [y0,r0,,d0]=sections[i-1],[y1,r1,,d1]=sections[i];
+      return mix(r0+d0/2,r1+d1/2,(y-y0)/(y1-y0));
+    };
+    label(print,1,2,44,(u,v)=>{
+      const y=1.012-.862*v;
+      return at([.139*(u-.5),y,face(profile,y)+.0016]);
+    });
+    label(print,3,2,10,(u,v)=>{
+      const y=1.211-.082*v;
+      return at([.086*(u-.5),y,face(crown,y)+.0016]);
+    });
+    if(a===Math.PI){
+      block(inner,[0,.89,.436],[.26,.38,.098],.045,m);
+      block(body,[0,.91,.39],[.223,.303,.057],.026,m);
+      for(const s of [-1,1]){
+        block(plate,[s*.043,.708,.414],[.067,.036,.024],.006,m);
+        // The hanging webbing folds back onto the rear harness.
+        mould(inner,[[.55,-.36,.055,.014,.005],[.64,-.318,.056,.012,.005],
+          [.805,-.327,.056,.012,.005],[.99,-.358,.056,.012,.005],[1.063,-.421,.056,.017,.006]],
+          p=>at(add(turn(p),[s*.087,0,0])));
+        block(body,[s*.087,.755,.32],[.067,.042,.024],.006,m);
+      }
+      for(const y of [.8,1.165]){
+        cylinder(inner,{r0:.087,h:.029,seg:32},alignY(at([0,y,.672]),at([0,y,.71])));
+        cylinder(body,{r0:.064,h:.008,seg:24},alignY(at([0,y,.7]),at([0,y,.71])));
+      }
+    }
+  }
+}
+
+function buildRail({body,accent,inner,print}){
+  lathe(body,[[.455,1.128],[.479,1.115],[.542,1.115],[.568,1.128],[.58,1.159],
+    [.58,1.236],[.568,1.261],[.55,1.276],[.482,1.276],[.459,1.264],[.45,1.24],[.45,1.16]]);
+  lathe(inner,[[.455,1.112],[.54,1.112],[.548,1.118],[.462,1.122]]);
+  for(let i=0;i<8;i++){
+    const centre=(i+.5)*Math.PI/4;
+    for(const outside of [true,false]){
+      const s=outside?1:-1,r=outside?.574:.455,w=outside?.378:.307;
+      const pad=([x,y,z])=>polar(centre+s*z/r,r+s*y,1.198+x);
+      // Rounded pad ends with three moulded flutes on each side of the name.
+      const section=(z,d)=>[z,0,.078,d,.015];
+      const end=[section(-w/2,.024),section(-w/2+.006,.041),section(-w/2+.019,.048)];
+      for(const f of [.29,.26,.23])end.push(section(-f*w-.004,.048),section(-f*w,.038),section(-f*w+.004,.048));
+      const sections=[...end,section(-.1*w,.048),section(0,.048),section(.1*w,.048),
+        ...end.slice().reverse().map(([z,...rest])=>[-z,...rest])];
+      mould(accent,sections,pad,{steps:2});
+      label(print,0,10,1,(u,v)=>pad([(.5-v)*.033,.025,(u-.5)*w*.43]));
+    }
+  }
+}
+
+// The space joystick has a hollow, forward-swept knuckle guard. The two
+// controls sit on opposite sides of the grip, with a coiled lead at its heel.
+function buildJoystick({body,accent,inner,red,plate}){
+  const m=multiply(translation([.29,1.415,.324]),rotationY(-.48));
+  const at=p=>transformPoint(m,p),upright=p=>at(turn(p));
+  const handle=[[-.115,0,.042,.055,.018],[-.105,0,.06,.08,.024],
+    [-.081,0,.067,.089,.027],[-.057,.012,.055,.064,.023],
+    [.035,.026,.046,.052,.021],[.062,.023,.054,.062,.022],
+    [.077,.014,.059,.073,.023],[.088,.012,.048,.06,.021]];
+  mould(inner,curve(handle,3),upright);
+  const guard=[[-.092,-.024,.057,.042,.014],[-.064,-.047,.054,.04,.014],
+    [.025,-.099,.048,.035,.014],[.045,-.104,.05,.035,.015],
+    [.063,-.101,.052,.038,.016],[.073,-.093,.053,.045,.018],
+    [.079,-.058,.055,.104,.02],[.085,-.048,.055,.115,.021],
+    [.095,-.046,.051,.105,.02],[.101,-.044,.037,.088,.016]];
+  mould(body,curve(guard,3),upright);
+  const pad=multiply(m,rotationX(.52));
+  block(accent,[0,.031,.085],[.054,.133,.029],.013,pad);
+  for(let i=0;i<4;i++)block(inner,[0,-.018+i*.012,.1],[.05,.003,.003],.001,pad);
+  block(body,[0,.085,-.02],[.049,.014,.044],.006,m);
+  block(red,[0,.096,-.023],[.033,.018,.032],.006,m);
+  block(red,[0,.038,.009],[.028,.035,.016],.006,m);
+  for(const s of [-1,1])cylinder(plate,{r0:.006,h:.003,seg:10},alignY(at([s*.032,-.085,.003]),at([s*.04,-.085,.003])));
+  const lead=curve([at([0,-.11,0]),[.219,1.213,.232],[.144,1.052,.161],[.183,.79,-.151],[.08,.84,-.387]],16);
+  tube(inner,lead,.006,8,.32);
+  tube(inner,lead.slice(0,10),.011,10,.22);
+}
+
+function buildVisette({body,accent,inner,plate,print,screen}){
+  // Headset coordinates, looking down -z. Keep the rear clear of the
+  // camera path, including the aperture through the padded crown strap.
+  const head=HELMET_FRAME,at=helmetToPod;
+  mould(body,[[-.253,1.644,.274,.081,.02],[-.242,1.641,.301,.101,.026],
+    [-.201,1.632,.316,.137,.033],[-.127,1.625,.318,.177,.041],
+    [-.065,1.631,.32,.18,.041],[-.014,1.65,.309,.155,.038],[.034,1.652,.292,.154,.035]],at,{steps:6,open:true});
+  // The bumper wraps down the sides of the optical housing. It has a
+  // gently crowned face, a dark reveal above and a ribbed grey band below.
+  mould(accent,[[-.269,1.662,.272,.065,.011],[-.266,1.662,.304,.076,.015],
+    [-.254,1.662,.329,.084,.019],[-.225,1.662,.337,.087,.02],[-.219,1.662,.33,.08,.017]],at);
+  label(print,0,1,1,(u,v)=>at([(.5-u)*.255,1.662+(.5-v)*.032,-.2696]));
+  block(inner,[0,1.612,-.25],[.284,.016,.018],.006,head);
+  mould(body,[[-.254,1.708,.264,.012,.005],[-.201,1.714,.281,.02,.009],
+    [-.12,1.719,.271,.024,.011],[-.047,1.723,.232,.024,.011],[.024,1.726,.135,.017,.008]],at);
+  mould(inner,[[-.221,1.721,.171,.006,.002],[-.16,1.73,.187,.008,.003],
+    [-.087,1.735,.162,.007,.003],[-.046,1.736,.128,.006,.002]],at);
+  // Centre adjuster underneath the optics.
+  cylinder(inner,{r0:.012,r1:.009,h:.025,seg:16},alignY(at([0,1.588,-.224]),at([0,1.562,-.22])));
+  cylinder(plate,{r0:.009,h:.005,seg:16},translation(at([0,1.56,-.22])));
+  // A curved bridge over an open head band.
+  const arch=(b,y,r,w,d)=>tube(b,range(33,(_,i)=>{
+    const a=Math.PI*i/32;
+    return at([r*Math.cos(a),y+w*Math.sin(a),d]);
+  }),.016,12);
+  arch(body,1.651,.132,.112,.04);
+  arch(inner,1.641,.117,.097,.04);
+  arch(accent,1.651,.111,.091,.039);
+  cylinder(inner,{r0:.033,h:.015,y0:1.767,seg:32},multiply(head,translation([0,0,.04])));
+  cylinder(body,{r0:.026,h:.02,y0:1.781,seg:32},multiply(head,translation([0,0,.04])));
+  for(let i=0;i<20;i++){
+    const p=add(polar(i*Math.PI/10,.026,1.784),[0,0,.04]);
+    cylinder(plate,{r0:.002,h:.014,seg:5},translation(at(p)));
+  }
+  // The back handle rises above the sight line to both displays.
+  const hoop=range(41,(_,i)=>{
+    const a=Math.PI*i/40;
+    return at([.161*Math.cos(a),1.647+.071*Math.sin(a),.067+.197*Math.sin(a)]);
+  });
+  tube(inner,hoop,.015,12);
+  tube(body,hoop.slice(11,30),.019,12);
+  for(const s of [-1,1]){
+    mould(accent,[[-.231,1.662,.033,.085,.014],[-.15,1.664,.039,.088,.015],
+      [-.121,1.665,.038,.086,.015],[-.111,1.665,.029,.073,.012]],p=>at(add(p,[s*.152,0,0])));
+    for(let i=0;i<3;i++){
+      const x=s*(.137+.008*i);
+      block(accent,[x,1.662,-.266+i*.004],[.005,.07,.009],.002,head);
+      const fin=multiply(head,multiply(translation([s*(.164+i*.004),1.594,-.193+i*.019]),rotationX(-.33)));
+      block(plate,[0,0,0],[.008,.039,.011],.003,fin);
+    }
+    // Separate tapered cheek pieces, split seam, round ear cushions,
+    // external switches and cable sockets.
+    const side=p=>at(add([s*.148,0,0],p));
+    mould(body,[[-.21,1.593,.029,.041,.012],[-.156,1.581,.049,.083,.016],
+      [-.066,1.561,.06,.142,.02],[.022,1.567,.071,.161,.022],
+      [.097,1.579,.069,.142,.022],[.116,1.581,.056,.115,.018]],side);
+    const alongX=(x,y,z)=>alignY(at([s*x,y,z]),at([s*(x+.01),y,z]));
+    cylinder(inner,{r0:.056,r1:.052,h:.026,seg:28},alongX(.098,1.566,.032));
+    cylinder(body,{r0:.05,r1:.043,h:.012,seg:28},alongX(.181,1.567,.032));
+    block(inner,[s*.188,1.557,.014],[.014,.05,.124],.006,head);
+    for(let i=0;i<4;i++)cylinder(plate,{r0:.006,h:.004,seg:10},alongX(.195,1.558,-.026+.026*i));
+    tube(inner,[[-.149,1.563,.173],[-.062,1.532,.178],[.032,1.522,.183],[.102,1.533,.181]]
+      .map(([z,y,x])=>at([s*x,y,z])),.0016);
+    const cable=curve([[s*.15,1.558,.106],[s*.171,1.536,.171],[s*.19,1.397,.241],
+      [s*.237,1.225,.28],[s*.2,.98,.294],[s*.088,.865,.384]].map(at),19);
+    tube(inner,cable,.0095,9,.27);
+    tube(body,cable.slice(0,12),.018,12,.1);
+  }
+  block(inner,[0,1.625,-.18],[.244,.113,.013],.006,head);
+  // Set the bezel outside the moving screens' combined rectangle.
+  for(const s of [-1,1]){
+    block(body,[0,1.625+s*.041,-.166],[.21,.013,.012],.005,head);
+    block(body,[s*.101,1.625,-.166],[.013,.077,.012],.005,head);
+  }
   const [x,y,z]=SCREEN_CENTER,w=EYE_SEP/2+SCREEN_W/2,h=SCREEN_H/2,u=w/SCREEN_W,n=[0,0,1];
-  screen.quad(screen.vertex([x-w,y-h,z],n,[-u,-.5]),screen.vertex([x+w,y-h,z],n,[u,-.5]),screen.vertex([x+w,y+h,z],n,[u,.5]),screen.vertex([x-w,y+h,z],n,[-u,.5]));
-  for(const [k,b] of Object.entries(parts))b.transform(starts[k],HELMET_FRAME);
+  screen.quad(screen.vertex([x-w,y-h,z],n,[-u,-.5]),screen.vertex([x+w,y-h,z],n,[u,-.5]),
+    screen.vertex([x+w,y+h,z],n,[u,.5]),screen.vertex([x-w,y+h,z],n,[-u,.5]));
+  screen.transform(0,head);
+}
+
+// One shared set of buffers for all four pods, batched by finish.
+export function buildPod(){
+  const parts=Object.fromEntries(['body','accent','plate','inner','tread','red','print','screen'].map(k=>[k,new MeshBuilder()]));
+  buildBase(parts);
+  buildPillars(parts);
+  buildRail(parts);
+  buildJoystick(parts);
+  buildVisette(parts);
+  return parts;
 }

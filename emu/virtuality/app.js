@@ -1,36 +1,43 @@
-import {AudioOutput} from './audio-output.js?v=20261228-speed1';
-import {hostedAssets} from './asset-config.js?v=20261228-speed1';
-import {hostedMedia} from './hosted-media.js?v=20261228-speed1';
-import {describeError} from './errors.js?v=20261228-speed1';
-import {Engine} from './engine.js?v=20261228-speed1';
-import {Controls} from './controls.js?v=20261228-speed1';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261228-speed1';
-import {readLocalFile} from './media-input.js?v=20261228-speed1';
-import {RoomClient} from './room-client.js';
-import {ScreenAwake} from './screen-awake.js?v=20261228-speed1';
+import {AudioOutput} from './audio-output.js?v=20261229-pods4';
+import {hostedAssets} from './asset-config.js?v=20261229-pods4';
+import {hostedMedia} from './hosted-media.js?v=20261229-pods4';
+import {describeError} from './errors.js?v=20261229-pods4';
+import {Engine} from './engine.js?v=20261229-pods4';
+import {Controls} from './controls.js?v=20261229-pods4';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261229-pods4';
+import {readLocalFile} from './media-input.js?v=20261229-pods4';
+import {RoomClient} from './room-client.js?v=20261229-pods4';
+import {podColors,podSlot,soloColor} from './pod-colors.js?v=20261229-pods4';
+import {ScreenAwake} from './screen-awake.js?v=20261229-pods4';
 import {relayBase} from './relay-config.js';
-import {cameraTest} from './features.js?v=20261228-speed1';
-import {installCameraPanel} from './camera-panel.js?v=20261228-speed1';
-import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261228-speed1';
-import {qrSVG} from './qr.js?v=20261228-speed1';
-import {inviteURL,playMode} from './share.js?v=20261228-speed1';
-import {PodScene} from './pod-scene.js?v=20261228-speed1';
-import {speedLabel} from './speed-meter.js?v=20261228-speed1';
+import {cameraTest} from './features.js?v=20261229-pods4';
+import {installCameraPanel} from './camera-panel.js?v=20261229-pods4';
+import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261229-pods4';
+import {qrSVG} from './qr.js?v=20261229-pods4';
+import {inviteURL,playMode} from './share.js?v=20261229-pods4';
+import {PodScene} from './pod-scene.js?v=20261229-pods4';
+import {speedLabel} from './speed-meter.js?v=20261229-pods4';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer,fpsText='',speedText='';
 // Drawn frames per second, then the emulated Amiga's speed: below 100% the game's own clock runs slow.
 function showRate(){$('fps').textContent=[fpsText,speedText].filter(Boolean).join(' · ');}
 const screenAwake=new ScreenAwake();
-const podColors={red:'#ed6865',yellow:'#ead271',blue:'#6caff0',orange:'#eda069'};
 // The 3-D room: all four pods, then the player's pod, then into its headset once the game draws.
 const podScene=PodScene.create($('podScene'),{box:$('podSceneBox'),stage:$('stage'),game:canvas});
 document.body.classList.toggle('no-pod-scene',!podScene);
-podScene?.setRoom(Object.keys(podColors).map((color,i)=>({node:i+1,color:podColors[color],taken:false,state:'available'})),null);
+// Solo keeps the original Startup-Sequence's su1. This selection is local
+// to the camera and never reserves a place in the multiplayer room.
+function selectSoloPod(){
+  const color=soloColor();
+  accent(color);
+  podScene?.setRoom(idlePods,podSlot(color));
+}
+const idlePods=Object.values(podColors).map((color,i)=>({node:i+1,color,taken:false,state:'available'}));
 let multiplayer=true,bootSequence=0,activeLease=null,lastGeneration=null,roomClockOffset=0;
 const status=text=>{canvas.dataset.startupStage=text;$('status').textContent=text;$('loadingText').textContent=text;};
 const inform=(text,duration=5000)=>{$('hint').textContent=text;$('hint').hidden=false;clearTimeout(noticeTimer);if(playing)noticeTimer=setTimeout(()=>$('hint').hidden=true,duration);};
 function panel(show){$('setup').hidden=!show;canvas.tabIndex=show?-1:0;canvas.setAttribute('aria-hidden',String(show));$('menu').setAttribute('aria-expanded',String(show));$('menu').textContent=show?'Close':'Controls';}
-function update(){if(disk)$('diskName').textContent=disk.name??'Saved virtuality.hdf';if(rom)$('romName').textContent=rom.name??'Saved A3000 Kickstart';$('start').disabled=loading||(!(disk&&rom)&&!hostedAssets);$('start').textContent=playing?'Restart game':(disk&&rom)||hostedAssets?'Play':'Choose game files';$('start').hidden=multiplayer;$('room').hidden=!multiplayer;$('menu').hidden=!playing;$('credit').hidden=!playing||multiplayer;$('pause').hidden=!playing||multiplayer;$('leaveGame').hidden=!playing||!activeLease;layout();}
+function update(){if(disk)$('diskName').textContent=disk.name??'Saved virtuality.hdf';if(rom)$('romName').textContent=rom.name??'Saved A3000 Kickstart';$('start').disabled=loading||(!(disk&&rom)&&!hostedAssets);$('start').textContent=playing?'Restart game':(disk&&rom)||hostedAssets?'Play':'Choose game files';$('start').hidden=multiplayer;$('room').hidden=!multiplayer;$('menu').hidden=!playing;$('credit').hidden=!playing||multiplayer;$('pause').hidden=!playing||multiplayer;$('leaveGame').hidden=!playing;$('leaveGame').textContent=multiplayer?'Leave round':'Leave game';layout();}
 const controls=new Controls(canvas,state=>engine?.input(state),()=>playing&&!engine?.paused,inform);
 const shortLandscape=matchMedia('(orientation: landscape) and (max-height: 600px)'),homes=new Map();
 $('touchMode').checked=controls.coarse;
@@ -46,6 +53,7 @@ function error(problem){podScene?.leaveStage();screenAwake.release();const wasPl
 $('disk').addEventListener('change',e=>{disk=e.target.files[0];update();});$('rom').addEventListener('change',e=>{rom=e.target.files[0];update();});
 async function startGame(network=null){
   if(loading||(!(disk&&rom)&&!hostedAssets))return;
+  if(!network&&playing)selectSoloPod(); // Restart draws again.
   const sequence=++bootSequence;screenAwake.release();
   if(network)void screenAwake.acquire().then(held=>{
     if(sequence!==bootSequence||!activeLease)return;canvas.dataset.screenAwake=held?'held':'unavailable';
@@ -53,6 +61,8 @@ async function startGame(network=null){
     if(!held)inform('Keep your screen awake while joining and playing.');
   });
   controls.autoMotion();controls.release();engine?.stop();$('errorDetails').hidden=true;$('errorText').textContent='';loading=true;playing=false;frameTimes=[];fpsText=speedText='';showRate();status('Starting…');$('loading').hidden=false;update();
+  $('pause').textContent='Pause';
+  podScene?.toStage();
   try{
     audio=new AudioOutput(info=>{canvas.dataset.audio=JSON.stringify(info);$('sound').textContent=info.error||(!info.paused&&info.state!=='running')?'Enable sound':info.muted?'Unmute':'Mute';$('sound').setAttribute('aria-pressed',String(info.muted));});
     $('sound').hidden=false;try{await audio.start();}catch(problem){inform('Sound unavailable: '+problem.message);}
@@ -79,7 +89,8 @@ async function startGame(network=null){
       else if(event.type==='telemetry')room.command('telemetry',{telemetry:event.telemetry});
       else if(event.type==='round-closed')stopRound(event.reason||'Round complete. Join the wait-list to play again.');
     },frame:()=>{
-      if(network&&podScene?.staged)podScene.capture(canvas);
+      if(sequence!==bootSequence)return;
+      if(podScene?.staged)podScene.capture(canvas);
       if(!playing){playing=true;loading=false;status('Running');$('loading').hidden=true;panel(false);document.body.classList.add('playing');update();fit();controls.begin();if(network)inform('Waiting for all pods to load…');}
       const now=performance.now();frameTimes.push(now);while(frameTimes[0]<now-2000)frameTimes.shift();if(frameTimes.length>2){fpsText=((frameTimes.length-1)*1000/(now-frameTimes[0])).toFixed(1)+' FPS';showRate();}
     },speed:value=>{speedText=speedLabel(value);showRate();}});
@@ -110,12 +121,18 @@ $('diagnostics').addEventListener('click',async()=>{
   try{const report=await engine.diagnostics();const url=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='virtuality-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(problem){inform(problem.message);}
 });
 function stopRound(reason){
-  podScene?.leaveStage(canvas); // before the engine stops, while the game view still holds its last frame
-  ++bootSequence;screenAwake.release();if(controls.camera?.active)controls.camera.stop();controls.release();engine?.stop();audio?.close();activeLease=null;playing=loading=false;document.body.classList.remove('playing');$('loading').hidden=true;panel(true);$('state').textContent='DACTYL NIGHTMARE';$('fps').textContent='';status(reason);update();
+  ++bootSequence;screenAwake.release();if(controls.camera?.active)controls.camera.stop();controls.release();
+  activeLease=null;playing=loading=false;document.body.classList.remove('playing');
+  $('loading').hidden=true;panel(true);$('state').textContent='DACTYL NIGHTMARE';$('fps').textContent='';status(reason);update();
+  // Lay out the return destination before starting the reverse sweep, but
+  // capture the game's final image before disposing its renderer.
+  podScene?.leaveStage(canvas);
+  engine?.stop();audio?.close();
 }
 // Page accents follow the assigned pod; neutral gray otherwise.
 function accent(color){const value=podColors[color],root=document.documentElement;if(value){root.style.setProperty('--accent',value);root.dataset.pod=color;}else{root.style.removeProperty('--accent');delete root.dataset.pod;}}
 function showRoom(snapshot,own){
+  if(!multiplayer)return; // A late room update must not steer the solo camera.
   roomClockOffset=snapshot.now-(performance.timeOrigin+performance.now());
   if(activeLease&&snapshot.generation!==activeLease.generation)stopRound(snapshot.lastRound?.reason||'Round complete. Join the wait-list to play again.');
   lastGeneration=snapshot.generation;
@@ -127,7 +144,7 @@ function showRoom(snapshot,own){
     card.append(label,person,state);return card;
   }));
   const p=own.pod;accent(p?.color);
-  podScene?.setRoom(snapshot.pods.map(x=>({node:x.node,color:podColors[x.color],state:x.state,taken:Boolean(x.name)})),p?.node??null);
+  podScene?.setRoom(snapshot.pods.map(x=>({node:podSlot(x.color),color:podColors[x.color],state:x.state,taken:Boolean(x.name)})),p?podSlot(p.color):null);
   $('joinRoom').hidden=Boolean(p||own.position);$('readyRoom').hidden=p?.state!=='offered';$('leaveRoom').hidden=!p&&!own.position;
   $('displayName').disabled=$('newName').disabled=Boolean(p||own.position);
   $('waitList').replaceChildren(...snapshot.queue.map(s=>{const li=document.createElement('li');li.textContent=s.name+(s.reconnecting?' · reconnecting':'');return li;}));
@@ -146,13 +163,39 @@ const room=new RoomClient({state:showRoom,event:event=>{
     // The board's first image normally took the camera into the headset already.
     podScene?.enter();
   }
-  else if(event.type==='abort')stopRound(event.reason);
-},error:problem=>{if(activeLease)stopRound(problem.message);accent(null);$('displayName').disabled=$('newName').disabled=false;$('roomStatus').textContent=problem.message;}},relayBase);
-function chooseMode(value){if(playing||loading)return;multiplayer=value;podScene?.show(value);document.body.classList.toggle('multiplayer',value);$('soloMode').setAttribute('aria-pressed',String(!value));$('multiMode').setAttribute('aria-pressed',String(value));if(!value){room.leave();accent(null);}update();}
+  else if(event.type==='abort'&&multiplayer)stopRound(event.reason);
+},error:problem=>{if(!multiplayer)return;if(activeLease)stopRound(problem.message);accent(null);$('displayName').disabled=$('newName').disabled=false;$('roomStatus').textContent=problem.message;}},relayBase);
+function chooseMode(value){
+  if(playing||loading)return;
+  multiplayer=value;
+  document.body.classList.toggle('multiplayer',value);
+  $('soloMode').setAttribute('aria-pressed',String(!value));
+  $('multiMode').setAttribute('aria-pressed',String(value));
+  if(multiplayer&&room.snapshot){
+    showRoom(room.snapshot,room.own);
+  }else{
+    if(multiplayer){
+      accent(null);
+      podScene?.setRoom(idlePods,null);
+    }else{
+      room.leave();
+      selectSoloPod();
+    }
+    update();
+  }
+}
 $('soloMode').addEventListener('click',()=>chooseMode(false));$('multiMode').addEventListener('click',()=>chooseMode(true));
 $('joinRoom').addEventListener('click',async()=>{try{if(!(disk&&rom)&&!hostedAssets){$('localFiles').open=true;throw Error('Choose game files before joining.');}const name=cleanName($('displayName').value);if(!name)throw Error('Use a display name of 1–24 characters.');$('displayName').value=name;saveName(nameStore,nameSlot,name);await room.join(name);}catch(e){$('roomStatus').textContent=e.message;}});
-$('readyRoom').addEventListener('click',()=>{try{if(activeLease)return;activeLease=room.network();room.command('ready');podScene?.toStage();startGame(activeLease);}catch(e){$('roomStatus').textContent=e.message;}});
-for(const id of ['leaveRoom','leaveGame'])$(id).addEventListener('click',()=>{room.leave();if(activeLease)stopRound('You left the round.');});
+$('readyRoom').addEventListener('click',()=>{try{if(activeLease)return;activeLease=room.network();room.command('ready');startGame(activeLease);}catch(e){$('roomStatus').textContent=e.message;}});
+for(const id of ['leaveRoom','leaveGame'])$(id).addEventListener('click',()=>{
+  if(multiplayer){
+    room.leave();
+    if(activeLease)stopRound('You left the round.');
+  }else if(id==='leaveGame'&&playing){
+    stopRound('');
+    selectSoloPod();
+  }
+});
 window.addEventListener('pagehide',()=>{screenAwake.release();if(controls.camera?.active)controls.camera.stop();controls.release();engine?.stop();room.close();});
 setInterval(()=>{const p=room.own?.pod;if(p?.state==='offered')$('readyRoom').textContent='Ready · '+Math.max(0,Math.ceil((p.deadline-performance.timeOrigin-performance.now()-roomClockOffset)/1000))+'s';},500);
 
@@ -204,3 +247,4 @@ $('closeShare').addEventListener('click',()=>$('shareDialog').close());
 $('shareDialog').addEventListener('click',event=>{if(event.target===$('shareDialog'))$('shareDialog').close();});
 // Multiplayer is the default; ?mode=solo opens solo play.
 chooseMode(playMode(location.search)==='multiplayer');
+podScene?.show(true);

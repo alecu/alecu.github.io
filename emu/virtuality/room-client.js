@@ -1,4 +1,5 @@
 // The lobby owns admission; native guests own all gameplay and results.
+import {coloredRoom} from './pod-colors.js?v=20261229-pods4';
 export function relaySocketURL(path,base,page){
   const target=new URL(base||page),local=new URL(page);
   if(!['http:','https:'].includes(target.protocol)||target.username||target.password||
@@ -23,7 +24,10 @@ export class RoomClient {
           if(v.type==='hello'){
             greeted=true;this.id=v.id;try{sessionStorage.setItem(this.storageKey,v.resume);}catch{}clearTimeout(timer);resolve();
           }
-          if(v.type==='hello'||v.type==='state'){this.own=v.own;this.snapshot=v.snapshot;this.onstate(v.snapshot,v.own);}
+          if(v.type==='hello'||v.type==='state'){
+            const {snapshot,own}=coloredRoom(v.snapshot,v.own);
+            this.own=own;this.snapshot=snapshot;this.onstate(snapshot,own);
+          }
           else this.onevent(v);
         }catch(e){clearTimeout(timer);reject(e);this.onerror(e);}
       };

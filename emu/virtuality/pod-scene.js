@@ -1,4 +1,4 @@
-// The 3-D multiplayer room: four Virtuality pods in their colours. The
+// The shared 3-D room: four Virtuality pods in their colours. The
 // camera shows all four and moves to the player's pod once one is assigned.
 // As soon as the game's graphics board draws its first image, the camera goes
 // round to the back of the headset and in, to the two eye screens showing the
@@ -7,18 +7,111 @@
 // round ends the camera backs out of the headset and returns to the four pods.
 // Decoration only: the pod cards below it carry the same information as text.
 import {buildPod,POD_LAYOUT,podMatrix,overviewPose,focusPose,swingPose,behindPose,pairPose,insidePose,windowProjection,lookAt,multiply,chainPose,ease,lerpRect,length,sub,
-  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261228-speed1';
+  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261229-pods4';
 
-const LIT_VS=`attribute vec3 aPos;attribute vec3 aNormal;uniform mat4 uModel;uniform mat4 uViewProj;varying vec3 vWorld;varying vec3 vNormal;
-void main(){vec4 w=uModel*vec4(aPos,1.);vWorld=w.xyz;vNormal=(uModel*vec4(aNormal,0.)).xyz;gl_Position=uViewProj*w;}`;
-const LIT_FS=`precision mediump float;uniform vec3 uColor;uniform float uEmissive;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogRange;varying vec3 vWorld;varying vec3 vNormal;
+// The same meshes and two small procedural textures serve all four stations.
+// Generate the artwork once, with mipmaps for the distant room view.
+function artwork(gl,unit,size,draw){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d');
+  draw(ctx);
+  gl.activeTexture(unit);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+
+function drawPrint(c){
+  // Impressed lettering on the pads, outline lettering on the ABS, then
+  // the small triangular warning. Coordinates in each row are 1024 x 256.
+  const text=(word,x,y,w,h,outline=false)=>{
+    c.save();
+    c.font='900 100px sans-serif';
+    c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+    c.translate(x,y);c.scale(w/c.measureText(word).width,h/74);
+    if(outline){c.lineWidth=6;c.strokeText(word,0,0);}
+    else c.fillText(word,0,0);
+    c.restore();
+  };
+  c.fillStyle='#fff';c.strokeStyle='#fff';
+  // Chiselled, connected lettering on the soft bumper. Offset the lower
+  // rim from the recess to pick up the light without needing tiny geometry.
+  const letters=new Path2D('M38 68V184L156 68H180V184 M220 184V68H302L322 86V116L302 132H264L320 184 M350 68H438 M391 68V184 M466 68V170L480 184H556L569 171V68 M601 184L704 68V184 M661 146H702 M744 68V184H812 M846 68V184 M877 68H950 M913 68V184 M944 68L974 110L1004 68 M974 110L931 184');
+  c.save();c.lineCap='round';c.lineJoin='round';c.lineWidth=23;
+  c.translate(0,13);c.strokeStyle='#fff';c.stroke(letters);
+  c.translate(0,-13);c.strokeStyle='#525252';c.stroke(letters);c.restore();
+  text('CYBER',516,394,744,155,true);
+  for(const [x,word] of [[946,'1000 CS'],[56,'W Industries Ltd']]){
+    c.save();c.translate(x,384);c.rotate(Math.PI/2);
+    text(word,0,0,195,word==='1000 CS'?34:22);c.restore();
+  }
+  text('1000 CS',512,623,992,147,true);
+  text('VIRTUALITY',512,729,411,30);
+  c.save();c.translate(384,768);
+  c.fillStyle='#ffd432';c.beginPath();c.moveTo(128,8);c.lineTo(247,237);c.lineTo(9,237);c.closePath();c.fill();
+  c.strokeStyle='#251f25';c.lineWidth=11;c.stroke();
+  c.strokeStyle='#b82b23';c.lineWidth=25;c.beginPath();
+  c.moveTo(87,104);c.lineTo(197,211);c.moveTo(169,104);c.lineTo(59,211);c.stroke();
+  c.restore();
+}
+
+function drawTread(c){
+  c.fillStyle='#777';c.fillRect(0,0,128,128);
+  for(const x of [32,96])for(const y of [32,96]){
+    c.save();c.translate(x,y);c.rotate(x===y?Math.PI/4:-Math.PI/4);
+    const g=c.createLinearGradient(0,-5,0,5);
+    g.addColorStop(0,'#343434');g.addColorStop(.5,'#eee');g.addColorStop(1,'#555');
+    c.fillStyle=g;
+    for(let i=0;i<3;i++){
+      c.save();c.translate(0,(i-1)*13);
+      c.beginPath();c.ellipse(0,0,21,5,0,0,Math.PI*2);c.fill();c.restore();
+    }
+    c.restore();
+  }
+}
+
+const LIT_VS=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec2 aUV;
+uniform mat4 uModel;uniform mat4 uViewProj;
+varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUV;varying vec2 vDeck;
+void main(){
+  vec4 w=uModel*vec4(aPos,1.);
+  vWorld=w.xyz;vNormal=(uModel*vec4(aNormal,0.)).xyz;
+  vUV=aUV;vDeck=aPos.xz*8.;gl_Position=uViewProj*w;
+}`;
+const LIT_FS=`precision mediump float;
+uniform vec3 uColor;uniform float uEmissive;uniform float uGloss;
+uniform int uFinish;uniform sampler2D uPrint;uniform sampler2D uTread;
+uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogRange;
+varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUV;varying vec2 vDeck;
 void main(){
   if(!gl_FrontFacing){gl_FragColor=vec4(.012,.014,.018,1.);return;}
-  vec3 n=normalize(vNormal),v=normalize(uEye-vWorld),key=normalize(vec3(-.45,.8,.55)),fill=normalize(vec3(.7,.35,.4));
-  vec3 c=uColor*(mix(vec3(.05,.055,.065),vec3(.22,.26,.3),.5+.5*n.y)+vec3(1.,.96,.9)*max(dot(n,key),0.)*.85+vec3(.5,.6,.75)*max(dot(n,fill),0.)*.3);
-  c+=vec3(.18)*pow(max(dot(n,normalize(key+v)),0.),40.);
-  c+=vec3(.2,.25,.3)*pow(1.-max(dot(n,v),0.),3.)*.35+uColor*uEmissive;
-  gl_FragColor=vec4(mix(c,uFog,smoothstep(uFogRange.x,uFogRange.y,distance(uEye,vWorld))),1.);
+  vec3 n=normalize(vNormal),v=normalize(uEye-vWorld);
+  vec3 key=normalize(vec3(-.55,.83,.62)),fill=normalize(vec3(.76,.38,.26));
+  vec3 base=uColor;
+  float alpha=1.;
+  if(uFinish==1){
+    float edge=smoothstep(.31,.5,length(vDeck/8.));
+    base*=(.44+.85*texture2D(uTread,vDeck).r)*(1.-.34*edge);
+  }
+  if(uFinish==2){
+    vec4 ink=texture2D(uPrint,vUV);
+    base=ink.rgb/max(.01,ink.a)*(vUV.y>.75?vec3(1.):base);
+    alpha=ink.a;
+  }
+  vec3 ambient=mix(vec3(.17,.18,.23),vec3(.49,.55,.68),n.y*.5+.5);
+  vec3 c=base*(ambient+vec3(.8,.76,.73)*max(dot(n,key),0.)+
+      vec3(.32,.37,.45)*max(dot(n,fill),0.)+uEmissive);
+  // Broad strip reflections on the moulded shell and a cool grazing light.
+  vec3 r=reflect(-v,n);
+  float strip=pow(max(0.,dot(normalize(vec3(r.x,r.y*.32,r.z)),normalize(vec3(-.78,.21,.58)))),36.);
+  float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
+  c+=uGloss*(vec3(.38,.42,.5)*strip+vec3(.34)*pow(max(dot(n,normalize(key+v)),0.),55.)
+      +vec3(.32,.43,.59)*rim+vec3(.21,.26,.37)*pow(max(0.,r.y),14.));
+  gl_FragColor=vec4(mix(c,uFog,smoothstep(uFogRange.x,uFogRange.y,distance(uEye,vWorld))),alpha);
 }`;
 const FLOOR_VS=`attribute vec3 aPos;uniform mat4 uViewProj;varying vec3 vWorld;void main(){vWorld=aPos;gl_Position=uViewProj*vec4(aPos,1.);}`;
 const FLOOR_FS=`precision mediump float;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogRange;uniform vec3 uPodPos[4];uniform vec3 uPodColor[4];uniform float uPodGlow[4];varying vec3 vWorld;
@@ -26,7 +119,12 @@ void main(){
   vec2 p=vWorld.xz;float d=distance(uEye,vWorld);vec2 q=abs(fract(p+.5)-.5);float w=.012+d*.0016;
   float grid=(1.-smoothstep(w*.5,w*1.5,min(q.x,q.y)))*(1.-smoothstep(6.,24.,d));
   vec3 c=vec3(.035,.05,.062)+vec3(.07,.12,.14)*grid;
-  for(int i=0;i<4;i++){float r=distance(p,uPodPos[i].xz);c+=uPodColor[i]*uPodGlow[i]*(.5*exp(-pow((r-1.08)*7.,2.))+.1*exp(-r*r*.6));}
+  for(int i=0;i<4;i++){
+    float r=distance(p,uPodPos[i].xz);
+    float ring=(r-.87)*10.;
+    c+=uPodColor[i]*uPodGlow[i]*(.46*exp(-ring*ring)+.075*exp(-r*r*.95));
+    c*=.2+.8*smoothstep(.56,.83,r);
+  }
   gl_FragColor=vec4(mix(c,uFog,smoothstep(uFogRange.x,uFogRange.y,d)),1.);
 }`;
 const SCREEN_VS=`attribute vec3 aPos;attribute vec2 aUV;uniform mat4 uModel;uniform mat4 uViewProj;varying vec2 vUV;void main(){vUV=aUV;gl_Position=uViewProj*uModel*vec4(aPos,1.);}`;
@@ -51,7 +149,7 @@ void main(){
   gl_FragColor=vec4((image(left)*a+image(right)*b)/(a+b),1.);
 }`;
 
-const FOG=[.039,.063,.086],BODY=[.15,.165,.19],PLATE=[.34,.36,.39],INNER=[.045,.05,.056];
+const FOG=[.039,.063,.086],BODY=[.185,.18,.236],PLATE=[.54,.56,.59],INNER=[.055,.057,.07];
 const hex=value=>{const n=parseInt(String(value||'#b3bbc1').slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
 const glowFor=pod=>!pod?.taken?(pod?.state==='next-round'?.2:.35):1;
 const rect=(r,origin)=>({x:r.left-origin.left,y:r.top-origin.top,w:r.width,h:r.height});
@@ -86,6 +184,9 @@ export class PodScene{
     };
     const pod=buildPod();this.mesh=Object.fromEntries(Object.entries(pod).map(([name,builder])=>[name,upload(builder)]));
     this.floor=upload({positions:[-24,0,-24,24,0,-24,24,0,24,-24,0,24],normals:new Array(12).fill(0),uvs:new Array(8).fill(0),indices:[0,2,1,0,3,2]});
+    artwork(gl,gl.TEXTURE1,1024,drawPrint);
+    artwork(gl,gl.TEXTURE2,128,drawTread);
+    gl.activeTexture(gl.TEXTURE0);
     this.texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.texture);
     for(const [key,value] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,key,value);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));
@@ -112,9 +213,12 @@ export class PodScene{
     const next=mine?{kind:'focus',node:mine,win:'canvas'}:{kind:'overview',win:'canvas'};
     if(next.kind!==this.rest.kind||next.node!==this.rest.node)this.go([next],[mine?1.7:1.9]);
   }
-  // Ready: the view grows from the room panel to the whole game area, still on the player's pod.
+  // Play or Ready: the view grows from the room panel to the whole game area, still on the player's pod.
   toStage(){
-    if(this.lost||this.place==='stage'||!this.mine)return;
+    if(this.lost||!this.mine)return;
+    // Restart can arrive inside the visor or during the return flight.
+    // Begin again at the selected pod, without reusing a game-sized pose.
+    if(this.place==='stage'){this.toBox();this.pose=null;}
     this.box.scrollIntoView?.({block:'nearest'});
     this.stage.append(this.canvas);this.canvas.classList.add('on-stage');document.body.classList.add('scene-stage');
     this.place='stage';this.hidden=false;this.entered=false;this.leaving=false;this.hasFrame=false;this.queued=false;this.node=this.mine;
@@ -226,11 +330,24 @@ export class PodScene{
     gl.uniform3fv(F.uniforms.uPodPos,POD_LAYOUT.flatMap(p=>p.position));gl.uniform3fv(F.uniforms.uPodColor,this.pods.flatMap(p=>p.color));gl.uniform1fv(F.uniforms.uPodGlow,this.pods.map(p=>p.glow));
     bind(F,this.floor);gl.drawElements(gl.TRIANGLES,this.floor.count,gl.UNSIGNED_SHORT,0);
     const L=this.lit;gl.useProgram(L.program);fog(L.uniforms);gl.uniformMatrix4fv(L.uniforms.uViewProj,false,vp);
+    gl.uniform1i(L.uniforms.uPrint,1);gl.uniform1i(L.uniforms.uTread,2);
+    const draw=(mesh,color,gloss,emissive=0,finish=0)=>{
+      gl.uniform3fv(L.uniforms.uColor,color);gl.uniform1f(L.uniforms.uGloss,gloss);
+      gl.uniform1f(L.uniforms.uEmissive,emissive);gl.uniform1i(L.uniforms.uFinish,finish);
+      bind(L,mesh);gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
+    };
     for(const p of this.pods){
       gl.uniformMatrix4fv(L.uniforms.uModel,false,podMatrix(p.node));
-      for(const [mesh,color,emissive] of [[this.mesh.body,BODY,0],[this.mesh.plate,PLATE,0],[this.mesh.inner,INNER,0],[this.mesh.accent,p.color.map(v=>v*(.45+.55*Math.min(1,p.glow))),.18+.32*p.glow]]){
-        gl.uniform3fv(L.uniforms.uColor,color);gl.uniform1f(L.uniforms.uEmissive,emissive);bind(L,mesh);gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
-      }
+      const accent=p.color.map(v=>v*v*(.78+.22*Math.min(1,p.glow)));
+      draw(this.mesh.body,BODY,.8);
+      draw(this.mesh.plate,PLATE,.65);
+      draw(this.mesh.inner,INNER,.24);
+      draw(this.mesh.red,[.93,.066,.05],.44);
+      draw(this.mesh.tread,PLATE,.42,0,1);
+      draw(this.mesh.accent,accent,.33,.12+.19*p.glow);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+      draw(this.mesh.print,accent,0,.36,2);
+      gl.depthMask(true);gl.disable(gl.BLEND);
     }
     const node=this.place==='stage'?this.node:this.mine;
     if(node){
