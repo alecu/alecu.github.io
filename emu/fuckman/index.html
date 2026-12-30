@@ -1,11 +1,24 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es-AR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="The Fuck Man, a 1991 Argentine public-domain DOS game by Daniel H. Sánchez, playable in the browser.">
+<meta name="description" content="The Fuck Man (1991), juego argentino de DOS de dominio público de Daniel H. Sánchez, para jugar en el navegador. A 1991 Argentine public-domain DOS game, playable in the browser.">
 <title>The Fuck Man (1991)</title>
+<script>
+  // Pick the page language before the first paint: ?lang=es|en, then the visitor's
+  // own choice (saved when they press ES/EN), then the browser's main language.
+  (function () {
+    var l = null;
+    try { l = new URLSearchParams(location.search).get("lang") || localStorage.getItem("fuckman.lang"); } catch (e) {}
+    if (l !== "es" && l !== "en") {
+      var nav = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+      l = /^es(-|$)/i.test(nav) ? "es" : "en";
+    }
+    document.documentElement.lang = l === "es" ? "es-AR" : "en";
+  })();
+</script>
 <link rel="stylesheet" href="js-dos/js-dos.css">
 <script src="js-dos/js-dos.js"></script>
 <style>
@@ -14,6 +27,9 @@
     --ink: #e6e6e6; --dim: #8c8c8c; --line: #2a2a2a;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   }
+  /* Every text is written in both languages; show only the page's current one. */
+  html[lang|="es"] [lang|="en"], html[lang|="en"] [lang|="es"] { display: none !important; }
+
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font-family: var(--mono); }
   body {
@@ -23,17 +39,22 @@
   }
   button { font: inherit; color: inherit; }
 
-  /* ---- top bar ---- */
-  #bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 13px; z-index: 3; }
+  /* ---- top bar (stays usable above the start overlay) ---- */
+  #bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 13px; z-index: 11; }
   #bar h1 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--yellow); white-space: nowrap; }
   #bar h1 span { color: var(--dim); font-weight: 400; }
   #bar .grow { flex: 1; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-  .seg button { background: none; border: 0; padding: 5px 9px; cursor: pointer; color: var(--dim); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex: none; }
+  .seg button { background: none; border: 0; height: 26px; padding: 0 9px; cursor: pointer; color: var(--dim); white-space: nowrap; }
   .seg button + button { border-left: 1px solid var(--line); }
   .seg button[aria-pressed="true"] { background: #1c1c1c; color: var(--cyan); }
-  .icon-btn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; cursor: pointer; color: var(--dim); }
+  .btns { display: flex; gap: 8px; flex: none; }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; height: 28px; min-width: 32px; padding: 0 8px;
+    background: none; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; color: var(--dim);
+  }
   .icon-btn:hover, .seg button:hover { color: var(--ink); }
+  .icon-btn[hidden] { display: none; }
   .label { color: var(--dim); }
 
   /* ---- game screen ---- */
@@ -41,11 +62,11 @@
   #screen { position: absolute; background: #000; }
   #dos { position: absolute; inset: 0; }
   #hint { text-align: center; font-size: 12px; color: var(--dim); padding: 6px 12px 10px; }
-  #hint a { color: var(--dim); text-decoration: underline; text-underline-offset: 2px; }  /* js-dos.css strips underlines */
-  #hint a:hover { color: var(--ink); }
+  #hint a, #info a { color: var(--dim); text-decoration: underline; text-underline-offset: 2px; }  /* js-dos.css strips underlines */
+  #hint a:hover, #info a:hover { color: var(--ink); }
   #hint .dl { display: block; margin-top: 4px; }
   #hint .dl a { color: var(--cyan); }
-  #hint kbd { color: var(--ink); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: inherit; }
+  kbd { color: var(--ink); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: inherit; }
 
   /* ---- start overlay ---- */
   #start {
@@ -53,9 +74,9 @@
     gap: 14px; text-align: center; padding: 24px; background: rgba(0, 0, 0, .8); cursor: pointer;
   }
   #start[hidden] { display: none; }
-  #start .title { font-size: clamp(22px, 5vw, 40px); font-weight: 800; letter-spacing: .06em; color: var(--yellow); text-shadow: 3px 3px 0 var(--blue); }
+  .title { font-size: clamp(22px, 5vw, 40px); font-weight: 800; letter-spacing: .06em; color: var(--yellow); text-shadow: 3px 3px 0 var(--blue); }
   #start .by { font-size: 13px; color: var(--dim); }
-  #start .play {
+  .play {
     margin-top: 6px; background: var(--red); color: #000; border: 0; border-radius: 4px; padding: 10px 26px;
     font-weight: 800; letter-spacing: .1em; cursor: pointer; box-shadow: 4px 4px 0 var(--blue);
   }
@@ -63,6 +84,26 @@
   #start .keys b { color: var(--cyan); font-weight: 400; }
   #start .tc, body.touch #start .kb { display: none; }
   body.touch #start .tc { display: inline; }
+
+  /* ---- info panel ---- */
+  #info {
+    width: min(580px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: auto; overscroll-behavior: contain;
+    background: #0c0c0c; color: var(--ink); border: 1px solid #333; border-radius: 8px; font: 13px/1.6 var(--mono);
+  }
+  #info::backdrop { background: rgba(0, 0, 0, .75); }
+  #info .wrap { position: relative; padding: 22px 24px 24px; }
+  #info .close { position: absolute; top: 12px; right: 12px; }
+  #info .title { font-size: 26px; margin: 0 40px 2px 0; }
+  #info .by { color: var(--dim); margin: 0 0 6px; }
+  #info h3 { margin: 20px 0 6px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); }
+  #info p { margin: 0 0 8px; }
+  #info .note { color: var(--dim); }
+  #info .dl-btn {
+    display: inline-block; margin: 4px 10px 8px 0; padding: 7px 14px; border-radius: 4px; background: var(--cyan); color: #000;
+    font-weight: 800; text-decoration: none; box-shadow: 3px 3px 0 var(--blue);
+  }
+  #info .dl-btn:hover { color: #000; background: #9ff; }
+  #info .back { display: block; margin: 22px auto 0; }
 
   /* ---- touch controls (only on touch devices) ---- */
   #pad { display: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
@@ -83,7 +124,7 @@
   .dpad-half.r { border-radius: 10px 37px 37px 10px; }
   #jump { width: 92px; height: 92px; font-size: 26px; flex-direction: column; }
   #jump small { font-size: 11px; margin-top: -2px; }
-  .small { width: 54px; height: 54px; font-size: 11px; }
+  .small { width: 58px; height: 58px; font-size: 10px; letter-spacing: 0; }
   .sys { display: flex; gap: 10px; }
 
   /* portrait phones: controls in a panel under the screen */
@@ -102,29 +143,47 @@
       flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px;
     }
     body.touch #bar .grow, body.touch #bar .label, body.touch #bar h1 span { display: none; }
-    body.touch .seg { flex-direction: column; }
-    body.touch .seg button { text-align: left; }
-    body.touch .seg button + button { border-left: 0; border-top: 1px solid var(--line); }
+    body.touch #speed { flex-direction: column; }
+    body.touch #speed button { text-align: left; }
+    body.touch #speed button + button { border-left: 0; border-top: 1px solid var(--line); }
+    body.touch #start { padding-left: calc(160px + env(safe-area-inset-left)); padding-right: calc(160px + env(safe-area-inset-right)); }
     body.touch #pad { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
     body.touch #dpad { position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom)); pointer-events: auto; }
     body.touch #jump { position: absolute; right: calc(22px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); pointer-events: auto; }
     body.touch .sys { position: absolute; right: calc(18px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); flex-direction: column; pointer-events: auto; }
     body.touch #dpad .dpad-half { width: 62px; height: 70px; }
   }
-  @media (max-width: 520px) { #bar h1 span, #bar .label { display: none; } }
+  @media (max-width: 600px) { #bar h1 span, #bar .label { display: none; } }
+  /* narrow phones: the title is on the start screen and in the info panel instead */
+  @media (max-width: 460px) {
+    #bar { gap: 6px; padding: 8px; justify-content: space-between; }
+    #bar h1, #bar .grow { display: none; }
+    .seg button { padding: 0 7px; }
+    .btns { gap: 6px; }
+    #info .wrap { padding: 18px 16px 20px; }
+  }
 </style>
 </head>
 <body>
   <header id="bar">
     <h1>THE FUCK MAN <span>· 1991</span></h1>
     <div class="grow"></div>
-    <span class="label">Speed</span>
-    <div class="seg" id="speed" role="group" aria-label="Game speed">
-      <button data-speed="slow">Slow</button>
+    <span class="label"><span lang="es">Velocidad</span><span lang="en">Speed</span></span>
+    <div class="seg" id="speed" role="group" data-es-label="Velocidad del juego" data-en-label="Game speed">
+      <button data-speed="slow"><span lang="es">Lenta</span><span lang="en">Slow</span></button>
       <button data-speed="normal">Normal</button>
-      <button data-speed="fast">Fast</button>
+      <button data-speed="fast"><span lang="es">Rápida</span><span lang="en">Fast</span></button>
     </div>
-    <button class="icon-btn" id="fs" title="Fullscreen" aria-label="Fullscreen">⛶</button>
+    <div class="seg" id="lang" role="group" aria-label="Idioma / Language">
+      <button data-lang="es" aria-label="Español">ES</button>
+      <button data-lang="en" aria-label="English">EN</button>
+    </div>
+    <div class="btns">
+      <button class="icon-btn" id="info-btn" aria-haspopup="dialog" title="" data-es-label="Info del juego y descarga" data-en-label="About the game and download">
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="7.3" y="6.8" width="1.4" height="5.2" fill="currentColor"/><circle cx="8" cy="4.5" r="1" fill="currentColor"/></svg>
+      </button>
+      <button class="icon-btn" id="fs" title="" data-es-label="Pantalla completa" data-en-label="Fullscreen">⛶</button>
+    </div>
   </header>
 
   <main id="stage">
@@ -132,21 +191,36 @@
       <div id="dos"></div>
       <div id="start">
         <div class="title">THE FUCK MAN</div>
-        <div class="by">by Daniel H. Sánchez · Buenos Aires, 1991 · public domain</div>
-        <button class="play" id="play">PLAY</button>
+        <div class="by">
+          <span lang="es">de Daniel H. Sánchez · Buenos Aires, 1991 · dominio público</span>
+          <span lang="en">by Daniel H. Sánchez · Buenos Aires, 1991 · public domain</span>
+        </div>
+        <button class="play" id="play"><span lang="es">JUGAR</span><span lang="en">PLAY</span></button>
         <div class="keys">
-          <span class="kb"><b>← →</b> walk · <b>↑</b> jump · <b>Space</b> next screen · <b>Esc</b> quit</span>
-          <span class="tc"><b>◀ ▶</b> walk · <b>▲</b> jump · <b>SPACE</b> next screen · <b>ESC</b> quit</span>
+          <span class="kb">
+            <span lang="es"><b>← →</b> caminar · <b>↑</b> saltar · <b>Espacio</b> pantalla siguiente · <b>Esc</b> salir</span>
+            <span lang="en"><b>← →</b> walk · <b>↑</b> jump · <b>Space</b> next screen · <b>Esc</b> quit</span>
+          </span>
+          <span class="tc">
+            <span lang="es"><b>◀ ▶</b> caminar · <b>▲</b> saltar · <b>ESPACIO</b> pantalla siguiente · <b>ESC</b> salir</span>
+            <span lang="en"><b>◀ ▶</b> walk · <b>▲</b> jump · <b>SPACE</b> next screen · <b>ESC</b> quit</span>
+          </span>
         </div>
       </div>
     </div>
   </main>
 
   <div id="hint">
-    <kbd>←</kbd> <kbd>→</kbd> walk · <kbd>↑</kbd> jump · <kbd>Space</kbd> next screen · <kbd>Esc</kbd> quit
-    <span class="credit">· emulated with <a href="https://github.com/caiiiycuk/js-dos" target="_blank" rel="noopener">js-dos</a></span>
-    <span class="dl">Real DOS PC? <a href="fuckman.zip" download title="fuckman.zip: the original 1991 files. Unzip with PKUNZIP 2.04g or later, run GAME1.EXE.">Download the original files</a>
-      (zip, 104 KB). Needs CGA; it only plays at the right speed on an 8088 or 286.</span>
+    <span lang="es"><kbd>←</kbd> <kbd>→</kbd> caminar · <kbd>↑</kbd> saltar · <kbd>Espacio</kbd> pantalla siguiente · <kbd>Esc</kbd> salir
+      · emulado con <a href="https://github.com/caiiiycuk/js-dos" target="_blank" rel="noopener">js-dos</a></span>
+    <span lang="en"><kbd>←</kbd> <kbd>→</kbd> walk · <kbd>↑</kbd> jump · <kbd>Space</kbd> next screen · <kbd>Esc</kbd> quit
+      · emulated with <a href="https://github.com/caiiiycuk/js-dos" target="_blank" rel="noopener">js-dos</a></span>
+    <span class="dl">
+      <span lang="es">¿Tenés una PC con DOS? <a href="fuckman.zip" download>Bajate los archivos originales</a>
+        (zip, 104 KB). Necesita CGA; solo va a la velocidad justa en una 8088 o 286.</span>
+      <span lang="en">Real DOS PC? <a href="fuckman.zip" download>Download the original files</a>
+        (zip, 104 KB). Needs CGA; it only plays at the right speed on an 8088 or 286.</span>
+    </span>
   </div>
 
   <div id="pad" aria-hidden="true">
@@ -156,13 +230,120 @@
     </div>
     <div class="sys">
       <div class="tbtn small" data-key="esc">ESC</div>
-      <div class="tbtn small" data-key="space">SPACE</div>
+      <div class="tbtn small" data-key="space"><span lang="es">ESPACIO</span><span lang="en">SPACE</span></div>
     </div>
-    <div class="tbtn" id="jump" data-key="up">▲<small>JUMP</small></div>
+    <div class="tbtn" id="jump" data-key="up">▲<small><span lang="es">SALTAR</span><span lang="en">JUMP</span></small></div>
   </div>
+
+  <dialog id="info" aria-labelledby="info-title">
+    <div class="wrap">
+      <form method="dialog"><button class="icon-btn close" data-es-label="Cerrar" data-en-label="Close">✕</button></form>
+      <h2 class="title" id="info-title">THE FUCK MAN</h2>
+      <p class="by">Daniel H. Sánchez · Buenos Aires, 1991</p>
+
+      <div lang="es">
+        <h3>El juego</h3>
+        <p>Un juego argentino para DOS de 1991, hecho en Turbo C con gráficos CGA por Daniel H. Sánchez, alias
+          «Daniel The Brain», desde «Bananolandia City». Es una parodia zarpada de Pac-Land, el Pac-Man de plataformas.
+          Como avisa el autor: «Cualquier parecido con Packland no es pura coincidencia».</p>
+        <p>La historia, según el juego: un día cualquiera en Fuckland, Mr. Fuckman pasa a buscar a su novia a la salida
+          del sauna para ir al telo. Pero ella le exige que se consiga forros, porque la última vez le dejó una venérea de
+          recuerdo. Así que sale a buscar una farmacia, acosado por fantasmas ninfómanas (que solo puede enfrentar si
+          encuentra el frasco de Gimonte) y por un avión que le tira misiles. Son 22 pantallas de humor grosero, para adultos.</p>
+        <p class="note">El autor lo regaló como dominio público y pedía que le dejaran críticas, sugerencias o halagos en algún BBS.</p>
+
+        <h3>Cómo se juega</h3>
+        <p>Con teclado: <kbd>←</kbd> <kbd>→</kbd> caminar · <kbd>↑</kbd> saltar · <kbd>Espacio</kbd> pantalla siguiente · <kbd>Esc</kbd> salir.<br>
+          En el celu: ◀ ▶ caminar, ▲ saltar, y los botones ESPACIO y ESC.</p>
+
+        <h3>¿Por qué hay velocidades?</h3>
+        <p>El juego no tiene límite de velocidad: va tan rápido como da el procesador, así que en una compu actual, o en un
+          emulador común, es injugable. Acá la PC emulada corre a velocidad fija, la de una AT de mediados de los 80, igual en
+          cualquier compu o celular. Normal es la que mantiene el juego equilibrado; si se te hace difícil, probá Lenta.</p>
+
+        <h3>Jugalo en una PC de verdad</h3>
+        <p><a class="dl-btn" href="fuckman.zip" download>⬇ Bajar fuckman.zip</a> 104 KB</p>
+        <p>Son los archivos originales de 1991, tal cual. Descomprimilo con PKUNZIP 2.04g o posterior y corré GAME1.EXE.
+          Anda con CGA, EGA o VGA. Como no tiene límite de velocidad, solo se juega bien en una PC lenta: una XT o AT (8088 o 286).</p>
+
+        <h3>Créditos</h3>
+        <p>Juego: Daniel H. Sánchez, Buenos Aires, 1991. Dominio público.<br>
+          Emulación: <a href="https://github.com/caiiiycuk/js-dos" target="_blank" rel="noopener">js-dos</a>
+          (DOSBox en WebAssembly), licencia GPL-2.0.</p>
+      </div>
+
+      <div lang="en">
+        <h3>The game</h3>
+        <p>A 1991 Argentine DOS game, written in Turbo C with CGA graphics by Daniel H. Sánchez, a.k.a. “Daniel The Brain”,
+          of “Bananolandia City”. It's a raunchy parody of Pac-Land, the platformer Pac-Man. As the author puts it, any
+          resemblance to “Packland” is no coincidence.</p>
+        <p>The story, according to the game: on an ordinary day in Fuckland, Mr. Fuckman picks up his girlfriend after her
+          shift at the sauna, planning a trip to a <i>telo</i> (an Argentine love hotel). But she insists he get condoms,
+          since last time he left her a venereal disease as a souvenir. So he sets out to find a pharmacy, harassed by
+          nymphomaniac ghosts (he can only face them if he finds the bottle of Gimonte) and by a plane firing missiles.
+          22 screens of crude, adults-only humor. The game itself is in Spanish.</p>
+        <p class="note">The author gave it away as public domain and asked for criticism, suggestions or praise on some BBS.</p>
+
+        <h3>How to play</h3>
+        <p>Keyboard: <kbd>←</kbd> <kbd>→</kbd> walk · <kbd>↑</kbd> jump · <kbd>Space</kbd> next screen · <kbd>Esc</kbd> quit.<br>
+          On phones: ◀ ▶ walk, ▲ jump, plus the SPACE and ESC buttons.</p>
+
+        <h3>Why the speed setting?</h3>
+        <p>The game has no speed limit: it runs as fast as the CPU allows, so on a modern computer, or in a typical emulator,
+          it's unplayable. Here the emulated PC runs at a fixed speed, that of a mid-80s PC AT, the same on any computer or
+          phone. Normal keeps the game balanced; if it's too hard, try Slow.</p>
+
+        <h3>Play it on a real PC</h3>
+        <p><a class="dl-btn" href="fuckman.zip" download>⬇ Download fuckman.zip</a> 104 KB</p>
+        <p>The original 1991 files, untouched. Unzip with PKUNZIP 2.04g or later and run GAME1.EXE. Works with CGA, EGA or
+          VGA. Since it has no speed limit, it only plays right on a slow PC: an XT or AT (8088 or 286).</p>
+
+        <h3>Credits</h3>
+        <p>Game: Daniel H. Sánchez, Buenos Aires, 1991. Public domain.<br>
+          Emulation: <a href="https://github.com/caiiiycuk/js-dos" target="_blank" rel="noopener">js-dos</a>
+          (DOSBox in WebAssembly), GPL-2.0 license.</p>
+      </div>
+
+      <form method="dialog"><button class="play back"><span lang="es">VOLVER AL JUEGO</span><span lang="en">BACK TO THE GAME</span></button></form>
+    </div>
+  </dialog>
 
 <script>
 (() => {
+  const info = document.getElementById("info");
+
+  // While the info panel is open, no key reaches the game (js-dos listens on
+  // window, after this capture-phase handler). The key that closes the panel
+  // (Esc) gets its key-up swallowed too. Registered first so it runs first.
+  const swallowed = new Set();
+  window.addEventListener("keydown", e => {
+    if (info.open) { swallowed.add(e.code); e.stopImmediatePropagation(); }
+  }, true);
+  window.addEventListener("keyup", e => {
+    if (info.open || swallowed.has(e.code)) { swallowed.delete(e.code); e.stopImmediatePropagation(); }
+  }, true);
+
+  // ---- language -------------------------------------------------------------
+  // Texts are in the page twice (lang="es" / lang="en"); CSS shows the page's
+  // language. This only switches html[lang] and the few translated attributes.
+  function setLang(l) {
+    document.documentElement.lang = l === "es" ? "es-AR" : "en";
+    document.querySelectorAll("#lang button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === l)));
+    document.querySelectorAll("[data-es-label]").forEach(el => {
+      const v = l === "es" ? el.dataset.esLabel : el.dataset.enLabel;
+      el.setAttribute("aria-label", v);
+      if (el.hasAttribute("title")) el.title = v;
+    });
+  }
+  setLang(document.documentElement.lang.startsWith("es") ? "es" : "en");
+  document.getElementById("lang").addEventListener("click", e => {
+    const b = e.target.closest("button[data-lang]");
+    if (!b) return;
+    try { localStorage.setItem("fuckman.lang", b.dataset.lang); } catch (_) {}
+    setLang(b.dataset.lang);
+    b.blur();
+  });
+
   // ---- speed ---------------------------------------------------------------
   // The game has no frame limiter: every pass of its main loop moves the enemies
   // one step, as fast as the CPU allows. A FIXED number of emulated CPU cycles per
@@ -200,7 +381,7 @@
   });
 
   // ---- emulator --------------------------------------------------------------
-  Dos(document.getElementById("dos"), {
+  const dos = Dos(document.getElementById("dos"), {
     url: BUNDLE_URL,
     pathPrefix: "js-dos/emulators/",
     backend: "dosbox",
@@ -231,6 +412,19 @@
   window.addEventListener("keydown", e => {
     if (e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
+
+  // ---- info panel: pauses the game while open -----------------------------------
+  document.getElementById("info-btn").addEventListener("click", e => {
+    e.currentTarget.blur();
+    info.showModal();
+    info.scrollTop = 0;
+    dos.setPaused(true);
+  });
+  info.addEventListener("close", () => {
+    dos.setPaused(false);
+    document.activeElement && document.activeElement.blur(); // so Space goes to the game
+  });
+  info.addEventListener("click", e => { if (e.target === info) info.close(); }); // tap outside closes
 
   // ---- key state shared by touch controls -------------------------------------
   const held = new Map();
