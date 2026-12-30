@@ -1,10 +1,10 @@
-import {workerError,stageError} from './errors.js?v=20261229-pods5';
-import {SpeedMeter} from './speed-meter.js?v=20261229-pods5';
-import {Renderer} from './renderer.js?v=20261229-pods5';
+import {workerError,stageError} from './errors.js?v=20261229-pods6';
+import {SpeedMeter} from './speed-meter.js?v=20261229-pods6';
+import {Renderer} from './renderer.js?v=20261229-pods6';
 import {NativeRound} from './native-round.js';
 import {RtcMesh} from './rtc-mesh.js';
 class Peer{
-  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261229-pods5');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
+  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261229-pods6');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
   request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
   send(type,data={}){this.worker.postMessage({type,...data});}
   close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
@@ -28,7 +28,7 @@ export class Engine{
       if(!this.running)throw Error('Pod stopped while reading media');
       // Finish file reading/extraction before allocating the 128 MiB Amiga heap.
       this.setStage('Loading the Amiga processor…');
-      this.cpu=new Peer('cpu-worker.js',data=>this.event(data));await this.cpu.request('init');
+      this.cpu=new Peer('cpu-worker.js',data=>this.event(data));await this.cpu.request('init',{deep:!!this.profile?.deep});
       if(!this.running)throw Error('Pod stopped while loading the processor');
       this.setStage('Preparing the game display…');this.renderer=new Renderer(this.canvas);
       this.setStage('Starting the original Amiga game…');
@@ -72,7 +72,9 @@ export class Engine{
         }
         this.cpu.send('ack',{id:data.id,ready:result.ready});
       }else if(data.type==='error'){this.errorDetails=data;throw workerError(data);}
-      else if(data.type==='speed'){this.speed=this.speedMeter.add(data);this.onspeed(this.speed);this.profile?.speed(data,this.audio?.stats.underruns);}
+      else if(data.type==='speed'){this.speed=this.speedMeter.add(data);this.onspeed(this.speed);if(this.profile?.speed(data,this.audio?.stats.underruns)){
+          this.profile=null;this.cpu.send('profile-complete');
+        }}
       else if(data.type==='heartbeat'){this.heartbeat=data;this.canvas.dataset.heartbeat=JSON.stringify(data);}
       else if(data.type==='guest-identity'&&this.round)this.networkEvent({type:'telemetry',telemetry:{kind:'guest-identity',...data}});
       else if(data.type==='guest-log'&&this.round){const report=this.round.observeLog(data.text);this.networkEvent({type:'telemetry',telemetry:{kind:'guest-log',epoch:data.epoch,text:data.text}});if(report)this.networkEvent({type:'native',native:report});}

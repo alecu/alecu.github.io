@@ -7,7 +7,7 @@
 // round ends the camera backs out of the headset and returns to the four pods.
 // Decoration only: the pod cards below it carry the same information as text.
 import {buildPod,POD_LAYOUT,podMatrix,overviewPose,focusPose,swingPose,behindPose,pairPose,insidePose,windowProjection,lookAt,multiply,chainPose,ease,lerpRect,length,sub,
-  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261229-pods5';
+  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261229-pods6';
 
 // The same meshes and two small procedural textures serve all four stations.
 // Generate the artwork once, with mipmaps for the distant room view.

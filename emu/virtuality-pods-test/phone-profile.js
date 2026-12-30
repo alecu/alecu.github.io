@@ -1,3 +1,4 @@
+import {coreLines} from './core-profile.js?v=20261229-pods6';
 // Opt-in, local timings. Never include credentials, media, guest data or inputs.
 const duration=15000;
 const fixed=n=>n.toFixed(1);
@@ -57,6 +58,7 @@ export class PhoneProfile {
       'Call interval '+fixed(active/calls)+' ms · target 20 ms',
       'Mean overrun '+fixed(excess)+' ms · timer slip '+fixed(slip)+' ms',
     ];
+    lines.push(...coreLines(this.first.profile.probe,data.profile.probe,calls,data.profile.coreMs-this.first.profile.coreMs));
     if(this.gaps.length)lines.push('Frame gap p95 '+fixed(p95(this.gaps))+' ms');
     if(this.board.length){
       lines.push('Mean / p95 in ms per frame');
@@ -82,9 +84,9 @@ export class PhoneProfile {
   }
 }
 
-export function installProfile(scene){
+export function installProfile(scene,deep=false){
   const note=document.createElement('p');
-  note.className='small';note.textContent='Performance test · Play for 15 seconds after the intro, then tap View report. Timings stay on this device.';
+  note.className='small';note.textContent=(deep?'Amiga core profile':'Performance test')+' · Play for 15 seconds after the intro, then tap View report. Timings stay on this device.';
   document.getElementById('start').before(note);
   const badge=document.createElement('button');
   badge.id='profileBadge';badge.hidden=true;
@@ -116,11 +118,13 @@ export function installProfile(scene){
       });
       if(scene)scene.onDraw=now=>sample.pod(now);
       return {
+        deep,
         draw:(...args)=>sample.draw(...args),
         resetWindow:()=>sample.resetWindow(),
         speed(data,underruns){
           if(current!==sample||document.hidden||scene?.staged||!inRound())return;
           sample.speed(data,underruns);
+          return sample.done;
         },
       };
     },
