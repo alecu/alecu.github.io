@@ -7,7 +7,24 @@
 // round ends the camera backs out of the headset and returns to the four pods.
 // Decoration only: the pod cards below it carry the same information as text.
 import {buildPod,POD_LAYOUT,podMatrix,overviewPose,focusPose,swingPose,behindPose,pairPose,insidePose,windowProjection,lookAt,multiply,chainPose,ease,lerpRect,length,sub,
-  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261229-pods4';
+  EYE_SEP,SCREEN_W,ENTRY_WEIGHTS,EXIT_WEIGHTS} from './pod-model.js?v=20261230-logo2';
+
+// Outline traced from the supplied turquoise Virtuality panel, with the
+// perspective removed. The A counter uses even-odd fill in SVG and Canvas.
+export const wordmark=[
+  'M0 0H12V23L35 0H51L14 37Q10 40 6 39Q0 38 0 31Z',
+  'M57 4Q57 0 61 0H69V39H57Z',
+  'M74 39V0H116Q127 0 127 12Q127 23 116 23H113L128 39H112L90 15H112Q115 15 115 11Q115 8 112 8H86V39Z',
+  'M130 8Q132 0 139 0H174Q180 0 181 8H162V39H149V8Z',
+  'M185 0H198V30H224Q226 30 226 27V0H239V30Q239 39 230 39H185Z',
+  'M239 39L274 3Q277 0 282 0Q291 0 291 9V39H278V31H263L255 39ZM270 23H278V14Z',
+  'M296 39V7Q296 0 303 0H309V30H335Q340 30 342 39Z',
+  'M346 7Q346 0 353 0H359V39H346Z',
+  'M364 8Q366 0 373 0H411Q417 0 418 8H398V39H385V8Z',
+  'M422 0H438L449 12L460 0H476L439 39H422L440 20Z',
+  // Trademark on the original panel.
+  'M481 0H489V1.5H486V11H484.5V1.5H481Z M491 11V0H493L496 8L499 0H501V11H499.5V2.5L496.7 10H495.3L492.5 2.5V11Z',
+].join(' ');
 
 // The same meshes and two small procedural textures serve all four stations.
 // Generate the artwork once, with mipmaps for the distant room view.
@@ -26,7 +43,7 @@ function artwork(gl,unit,size,draw){
 }
 
 function drawPrint(c){
-  // Impressed lettering on the pads, outline lettering on the ABS, then
+  // Relief mask on the pads, outline lettering on the ABS, then
   // the small triangular warning. Coordinates in each row are 1024 x 256.
   const text=(word,x,y,w,h,outline=false)=>{
     c.save();
@@ -38,19 +55,30 @@ function drawPrint(c){
     c.restore();
   };
   c.fillStyle='#fff';c.strokeStyle='#fff';
-  // Chiselled, connected lettering on the soft bumper. Offset the lower
-  // rim from the recess to pick up the light without needing tiny geometry.
-  const letters=new Path2D('M38 68V184L156 68H180V184 M220 184V68H302L322 86V116L302 132H264L320 184 M350 68H438 M391 68V184 M466 68V170L480 184H556L569 171V68 M601 184L704 68V184 M661 146H702 M744 68V184H812 M846 68V184 M877 68H950 M913 68V184 M944 68L974 110L1004 68 M974 110L931 184');
-  c.save();c.lineCap='round';c.lineJoin='round';c.lineWidth=23;
-  c.translate(0,13);c.strokeStyle='#fff';c.stroke(letters);
-  c.translate(0,-13);c.strokeStyle='#525252';c.stroke(letters);c.restore();
+  const letters=new Path2D(wordmark);
+  const mark=(x,y,w)=>{
+    c.save();c.translate(x,y);c.scale(w/501,w/501);
+    c.translate(-250.5,-19.5);
+    // Alpha is the exact outline. The red channel stores depth, tapering
+    // to zero at the edge so the moulded corners catch light gradually.
+    c.clip(letters,'evenodd');
+    c.fillStyle='white';c.fillRect(-1,-1,503,42);
+    c.lineJoin='round';
+    for(let i=6;i>0;i--){
+      c.lineWidth=2*i;
+      c.strokeStyle='rgb('+Math.round(255*(i-.5)/6)+',0,0)';
+      c.stroke(letters);
+    }
+    c.restore();
+  };
+  mark(512,128,990);
   text('CYBER',516,394,744,155,true);
   for(const [x,word] of [[946,'1000 CS'],[56,'W Industries Ltd']]){
     c.save();c.translate(x,384);c.rotate(Math.PI/2);
     text(word,0,0,195,word==='1000 CS'?34:22);c.restore();
   }
   text('1000 CS',512,623,992,147,true);
-  text('VIRTUALITY',512,729,411,30);
+  mark(512,733,552); // Below the side panel number.
   c.save();c.translate(384,768);
   c.fillStyle='#ffd432';c.beginPath();c.moveTo(128,8);c.lineTo(247,237);c.lineTo(9,237);c.closePath();c.fill();
   c.strokeStyle='#251f25';c.lineWidth=11;c.stroke();
@@ -99,8 +127,26 @@ void main(){
   }
   if(uFinish==2){
     vec4 ink=texture2D(uPrint,vUV);
-    base=ink.rgb/max(.01,ink.a)*(vUV.y>.75?vec3(1.):base);
     alpha=ink.a;
+    bool pad=vUV.y<.25;
+    bool badge=vUV.y>705./1024.&&vUV.y<.75;
+    if(pad||badge){
+      // Shade only the inside of the cut. Blend over the actual surface so
+      // the floor retains its rubber colour, gloss and changing pod glow.
+      // Atlas V increases downwards. The top wall faces down into shadow,
+      // while the lower wall faces the overhead light.
+      vec2 d=vec2((pad?3.:1.65)/1024.,0.);
+      float dx=texture2D(uPrint,vUV+d.xy).r-texture2D(uPrint,vUV-d.xy).r;
+      float dy=texture2D(uPrint,vUV-d.yx).r-texture2D(uPrint,vUV+d.yx).r;
+      vec3 right=normalize(cross(vec3(0.,1.,0.),n));
+      vec3 up=cross(n,right);
+      float slope=clamp(2.*dot(right*dx+up*dy,key),-1.,1.);
+      float shade=.12+.5*max(0.,-slope);
+      float light=.49*max(0.,slope);
+      gl_FragColor=vec4(vec3(light/(shade+light)),alpha*(shade+light));
+      return;
+    }
+    base=ink.rgb/max(.01,ink.a)*(vUV.y>.75?vec3(1.):base);
   }
   vec3 ambient=mix(vec3(.17,.18,.23),vec3(.49,.55,.68),n.y*.5+.5);
   vec3 c=base*(ambient+vec3(.8,.76,.73)*max(dot(n,key),0.)+
@@ -213,7 +259,7 @@ export class PodScene{
     const next=mine?{kind:'focus',node:mine,win:'canvas'}:{kind:'overview',win:'canvas'};
     if(next.kind!==this.rest.kind||next.node!==this.rest.node)this.go([next],[mine?1.7:1.9]);
   }
-  // Play or Ready: the view grows from the room panel to the whole game area, still on the player's pod.
+  // On launch: the view grows from the room panel to the whole game area, still on the player's pod.
   toStage(){
     if(this.lost||!this.mine)return;
     // Restart can arrive inside the visor or during the return flight.

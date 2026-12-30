@@ -3,51 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#111a21">
+  <meta name="theme-color" content="#b3bbc1">
   <meta name="description" content="Play original Virtuality Dactyl Nightmare in your browser with mouse or phone motion controls.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261229-pods4">
+  <link rel="stylesheet" href="style.css?v=20261230-logo2">
   <title>Virtuality · Dactyl Nightmare</title>
 </head>
 <body class="multiplayer">
-  <header><a class="brand" href="/projects/restorations/" aria-label="Back to restorations">V<span>IRTUALITY</span></a><span class="edition">DACTYL NIGHTMARE / 1991</span><button id="menu" aria-controls="setup" aria-expanded="true" hidden>Controls</button><button id="share" aria-label="Invite players" title="Invite players" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M8.6 10.5 15.4 6.5M8.6 13.5l6.8 4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></svg></button><button id="fullscreen" aria-label="Full screen">Full screen</button></header>
+  <header>
+    <a class="brand" href="/projects/restorations/" aria-label="Virtuality · Back to restorations">
+      <svg aria-hidden="true" viewBox="-4 -5 510 52">
+        <defs>
+          <path id="wordmark" fill-rule="evenodd"/>
+          <!-- Subtract a translated copy to keep both lips inside the cut. -->
+          <mask id="innerShade" maskUnits="userSpaceOnUse" x="0" y="0" width="501" height="40">
+            <use href="#wordmark" fill="white"/>
+            <use href="#wordmark" x="2" y="3.5" fill="black"/>
+          </mask>
+          <mask id="innerLight" maskUnits="userSpaceOnUse" x="0" y="0" width="501" height="40">
+            <use href="#wordmark" fill="white"/>
+            <use href="#wordmark" x="-1.5" y="-2.5" fill="black"/>
+          </mask>
+          <g id="recessedLogo">
+            <use href="#wordmark" fill="var(--accent)"/>
+            <use href="#wordmark" fill="var(--accent-ink)" opacity=".17"/>
+            <use href="#wordmark" fill="var(--accent-ink)" opacity=".55" mask="url(#innerShade)"/>
+            <use href="#wordmark" fill="white" opacity=".60" mask="url(#innerLight)"/>
+          </g>
+        </defs>
+        <use href="#recessedLogo"/>
+      </svg>
+    </a>
+    <span class="edition">DACTYL NIGHTMARE / 1991</span><button id="menu" aria-controls="setup" aria-expanded="true" hidden>Controls</button><button id="share" aria-label="Invite players" title="Invite players" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M8.6 10.5 15.4 6.5M8.6 13.5l6.8 4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></svg></button><button id="fullscreen" aria-label="Full screen">Full screen</button></header>
   <main id="stage">
     <canvas id="game" width="416" height="280" tabindex="-1" aria-hidden="true" aria-label="Dactyl Nightmare game. Click for mouse look; W walks, Space fires, Escape releases."></canvas>
     <div id="hint" role="status" hidden></div>
     <section id="setup" aria-labelledby="title">
       <div class="setup-content">
-        <div class="hero">
-          <figure class="hero-photo">
-            <img src="virtuality-1000cs.jpg" width="657" height="903" alt="A player stands in a Virtuality 1000CS pod, wearing its headset and holding the hand controller.">
-            <figcaption><a href="https://commons.wikimedia.org/wiki/File:Virtual-Reality-1990s-Virtuality-1000CS.jpg">Photo</a>: ctrl-alt-rees, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>
-          </figure>
-          <div class="hero-head">
-            <p class="eyebrow">1991 · Virtuality 1000CS</p>
-            <h1 id="title">Dactyl Nightmare</h1>
-          </div>
-          <p class="about">Virtuality, from W&nbsp;Industries of Leicester, was one of the first virtual reality arcade machines. Players in the 1991 1000CS pod wore a tracked headset and controller, and networked pods let them hunt each other in Dactyl Nightmare.</p>
-        </div>
+        <div id="podSceneBox" class="pod-scene-box" aria-hidden="true"><canvas id="podScene" width="640" height="360"></canvas></div>
         <div class="setup-main">
           <div id="gameBar" class="game-bar" aria-label="Game">
             <p id="gameStatus" class="game-status"></p>
             <div id="gameActions" class="game-actions"><button id="resume" class="primary">Back to game</button></div>
           </div>
-          <p class="intro" id="quickControls">Mouse aim · W walk · Space fire</p>
-          <div class="play-mode" role="group" aria-label="Play mode"><button id="multiMode" aria-pressed="true">Multiplayer preview</button><button id="soloMode" aria-pressed="false">Solo</button></div>
-          <div id="podSceneBox" class="pod-scene-box" aria-hidden="true"><canvas id="podScene" width="640" height="360"></canvas></div>
-          <button id="start" class="primary" disabled hidden>Play</button>
-          <section id="room" aria-label="Multiplayer room">
-            <p class="small">Four stand-up pods · Two to four players per round</p>
-            <div id="pods" class="pods" aria-label="Pod availability"></div>
-            <label class="display-name" for="displayName">Display name</label>
-            <div class="name-row"><input id="displayName" maxlength="24" autocomplete="nickname" spellcheck="false" placeholder="Your name"><button id="newName" type="button" title="Pick another random name" aria-label="Pick another random name">New name</button></div>
-            <div class="room-actions"><button id="joinRoom" class="primary">Join wait-list</button><button id="readyRoom" class="primary" hidden>Ready</button><button id="leaveRoom" hidden>Leave</button></div>
-            <p id="roomStatus" role="status" aria-live="polite">Join the wait-list to see the room.</p>
-            <ol id="waitList" aria-label="Wait-list"></ol><p id="roundResults" class="small"></p>
-          </section>
+          <div class="launch">
+            <h1 id="title">Dactyl Nightmare</h1>
+            <div id="modes" class="play-mode" role="group" aria-label="Play mode">
+              <button id="multiMode" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 6"/></svg>Multiplayer</button>
+              <button id="soloMode" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 6 0 0 1 14 0v1"/></svg>Solo</button>
+            </div>
+            <div id="waiting" hidden><p id="roomStatus" role="status"></p><button id="leaveRoom">Leave</button></div>
+          </div>
           <p id="status" role="status" aria-live="polite"></p>
           <details id="errorDetails" hidden><summary>Error details</summary><pre id="errorText"></pre></details>
+          <button id="restart" class="primary" hidden>Restart game</button>
+          <section id="room" aria-label="Multiplayer room" hidden>
+            <div id="pods" class="pods" aria-label="Pod availability"></div>
+            <ol id="waitList" aria-label="Wait-list"></ol>
+          </section>
+          <p id="roundResults" class="small"></p>
+          <p class="intro" id="quickControls">Mouse aim · W walk · Space fire</p>
+          <details id="playerSettings" class="settings">
+            <summary>Multiplayer name <span id="playerName"></span></summary>
+            <div class="settings-body name-row"><input id="displayName" aria-label="Display name" maxlength="24" autocomplete="nickname" spellcheck="false" placeholder="Your name"><button id="newName" type="button" title="Pick another random name" aria-label="Pick another random name">New name</button></div>
+          </details>
           <details id="controlSettings" class="settings">
             <summary>Controls</summary>
             <div class="settings-body">
@@ -85,7 +105,7 @@
         <div id="shareCode" class="share-code" role="img" aria-label="QR code of the invite link"></div>
         <div class="share-side">
           <h2 id="shareTitle">Invite players</h2>
-          <p class="share-note">Scan the code with another phone. The game opens in multiplayer mode; join the wait-list there.</p>
+          <p class="share-note">Scan the code with another phone and tap Multiplayer to join.</p>
           <p id="shareLink" class="share-link"></p>
           <div class="share-actions"><button id="shareSystem" class="primary">Share link…</button><button id="copyLink">Copy link</button><button id="closeShare">Close</button></div>
           <p id="shareStatus" class="share-note" role="status" aria-live="polite"></p>
@@ -94,7 +114,11 @@
     </dialog>
     <div id="loading" hidden><div class="spinner" aria-hidden="true"></div><p id="loadingText" role="status">Starting…</p></div>
   </main>
-  <footer><span id="state">DACTYL NIGHTMARE</span><span id="connectionStatus" role="status" aria-live="polite"></span><span id="fps" title="Frames drawn per second · emulated Amiga speed (100% is real time; below it the game's clock runs slow)"></span><button id="leaveGame" hidden>Leave round</button><button id="sound" hidden>Enable sound</button><button id="pause" hidden>Pause</button></footer>
-  <script type="module" src="app.js?v=20261229-pods4"></script>
+  <footer>
+    <svg class="footer-brand" aria-hidden="true" viewBox="-4 -5 510 52"><use href="#recessedLogo"/></svg>
+    <span id="state">DACTYL NIGHTMARE</span><span id="connectionStatus" role="status" aria-live="polite"></span><span id="fps" title="Frames drawn per second · emulated Amiga speed (100% is real time; below it the game's clock runs slow)"></span>
+    <div class="footer-actions"><button id="leaveGame" hidden>Leave round</button><button id="sound" hidden>Enable sound</button><button id="pause" hidden>Pause</button></div>
+  </footer>
+  <script type="module" src="app.js?v=20261230-logo2"></script>
 </body>
 </html>

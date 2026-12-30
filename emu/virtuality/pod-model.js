@@ -237,7 +237,7 @@ function curve(points,steps){
   return [...points.slice(1).flatMap((_,i)=>range(steps,t=>catmull(p(i-1),p(i),p(i+1),p(i+2),t))),points.at(-1)];
 }
 
-// Atlas rows, from the top: impressed wordmark, upright pillar graphics,
+// Atlas rows, from the top: recessed wordmark, upright pillar graphics,
 // side panel graphics and warning. Each patch follows the plastic beneath it.
 function label(b,band,cols,rows,point){
   for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
@@ -357,7 +357,9 @@ function buildRail({body,accent,inner,print}){
       const sections=[...end,section(-.1*w,.048),section(0,.048),section(.1*w,.048),
         ...end.slice().reverse().map(([z,...rest])=>[-z,...rest])];
       mould(accent,sections,pad,{steps:2});
-      label(print,0,10,1,(u,v)=>pad([(.5-v)*.033,.025,(u-.5)*w*.43]));
+      // The logo occupies a 4:1 atlas strip, including its clear margins.
+      const width=w*.43;
+      label(print,0,10,1,(u,v)=>pad([(.5-v)*width/4,.025,(u-.5)*width]));
     }
   }
 }
@@ -401,7 +403,7 @@ function buildVisette({body,accent,inner,plate,print,screen}){
   // gently crowned face, a dark reveal above and a ribbed grey band below.
   mould(accent,[[-.269,1.662,.272,.065,.011],[-.266,1.662,.304,.076,.015],
     [-.254,1.662,.329,.084,.019],[-.225,1.662,.337,.087,.02],[-.219,1.662,.33,.08,.017]],at);
-  label(print,0,1,1,(u,v)=>at([(.5-u)*.255,1.662+(.5-v)*.032,-.2696]));
+  label(print,0,1,1,(u,v)=>at([(.5-u)*.255,1.662+(.5-v)*.255/4,-.2696]));
   block(inner,[0,1.612,-.25],[.284,.016,.018],.006,head);
   mould(body,[[-.254,1.708,.264,.012,.005],[-.201,1.714,.281,.02,.009],
     [-.12,1.719,.271,.024,.011],[-.047,1.723,.232,.024,.011],[.024,1.726,.135,.017,.008]],at);

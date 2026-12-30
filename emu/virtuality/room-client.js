@@ -1,5 +1,5 @@
 // The lobby owns admission; native guests own all gameplay and results.
-import {coloredRoom} from './pod-colors.js?v=20261229-pods4';
+import {coloredRoom} from './pod-colors.js?v=20261230-logo2';
 export function relaySocketURL(path,base,page){
   const target=new URL(base||page),local=new URL(page);
   if(!['http:','https:'].includes(target.protocol)||target.username||target.password||
@@ -9,7 +9,6 @@ export function relaySocketURL(path,base,page){
 export class RoomClient {
   constructor({state,event,error},relayBase=null){this.base=relayBase;this.onstate=state;this.onevent=event;this.onerror=error;this.own=null;this.snapshot=null;this.id=null;this.connection=null;this.closed=false;this.storageKey='virtuality-room-'+(new URLSearchParams(location.search).get('slot')||'default');}
   async connect(){
-    if(this.socket?.readyState===WebSocket.OPEN)return;
     if(this.connection)return this.connection;
     const url=relaySocketURL('/room',this.base,location.href);
     this.closed=false;
@@ -37,9 +36,19 @@ export class RoomClient {
     try{await this.connection;}catch(e){this.connection=null;throw e;}
   }
   send(value){if(this.socket?.readyState===WebSocket.OPEN){if(this.socket.bufferedAmount>65536){this.socket.close();throw Error('Room connection backlog');}this.socket.send(JSON.stringify(value));}}
-  async join(name){await this.connect();this.send({type:'join',name});}
+  async join(name){
+    const request=this.joinRequest={};
+    await this.connect();
+    if(this.joinRequest!==request)return;
+    // A resumed ticket or offer is already included in the hello snapshot.
+    if(!this.own.position&&!this.own.pod)this.send({type:'join',name});
+  }
   command(type,extra={}){const p=this.own?.pod;if(!p)return;this.send({type,token:p.token,generation:p.generation,...extra});}
   network(){const p=this.own?.pod;if(!p)throw Error('No pod admitted');return {...p,id:this.id,url:relaySocketURL('/wire',this.base,location.href)};}
-  leave(){this.send({type:'leave'});}
+  leave(){
+    this.joinRequest=null;
+    this.send({type:'leave'});
+    if(this.own)this.own={...this.own,position:null,pod:null};
+  }
   close(){this.closed=true;this.socket?.close();}
 }

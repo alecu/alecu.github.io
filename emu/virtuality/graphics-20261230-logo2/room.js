@@ -109,9 +109,13 @@ export class Room {
     }
     freeze() {
         const accepted = this.pods.filter(p => p.session && p.state !== "offered");
-        if (this.phase === "admitting" && accepted.length >= this.minimumPlayers && !this.pods.some(p => p.state === "offered"))
+        // Players now accept on the same tap as joining. Leave spare pods open
+        // during loading, or two quick taps would lock out the rest of a group.
+        const loaded = accepted.every(p => p.state === "ready");
+        if (this.phase === "admitting" && accepted.length >= this.minimumPlayers &&
+            (loaded || accepted.length === this.pods.length) && !this.pods.some(p => p.state === "offered"))
             this.phase = "booting";
-        if (this.phase === "booting" && accepted.every(p => p.state === "ready")) {
+        if (this.phase === "booting" && loaded) {
             this.phase = "countdown";
             this.startAt = this.now() + 2000;
             for (const p of accepted)
@@ -246,6 +250,7 @@ export class Room {
                     this.queue.splice(at, 1);
                 this.sessions.delete(s.id);
             }
+        const awaitingPlayers = this.pods.filter(p => p.session && p.state !== "offered").length < this.minimumPlayers;
         for (const p of this.pods) {
             if (p.deadline !== null && now >= p.deadline) {
                 if (p.state === "offered")
@@ -255,7 +260,7 @@ export class Room {
                     break;
                 }
             }
-            if (this.phase === "admitting" && p.state === "ready" && p.acceptedAt !== null && now - p.acceptedAt >= this.admissionWaitMs) {
+            if (this.phase === "admitting" && awaitingPlayers && p.state === "ready" && p.acceptedAt !== null && now - p.acceptedAt >= this.admissionWaitMs) {
                 this.abort("A second player did not become ready");
                 break;
             }

@@ -29,9 +29,3 @@ copyrights and are not licensed under the emulator's GPL. They are excluded
 from the corresponding-source archive. Decryption and extraction occur on the
 client. The key is derived from scrambled public material: this is reversible
 obfuscation, not access control. Local file selection is also supported.
-
-virtuality-1000cs.jpg: "Virtual-Reality-1990s-Virtuality-1000CS" by the
-ctrl-alt-rees YouTube channel (used with permission), from Wikimedia Commons:
-https://commons.wikimedia.org/wiki/File:Virtual-Reality-1990s-Virtuality-1000CS.jpg
-License: Creative Commons Attribution-ShareAlike 4.0,
-https://creativecommons.org/licenses/by-sa/4.0/ . Unmodified.

@@ -1,7 +1,7 @@
-import {workerError} from './errors.js?v=20261229-pods4';
+import {workerError} from './errors.js?v=20261230-logo2';
 export function hostedMedia(config,status){
   return new Promise((resolve,reject)=>{
-    const worker=new Worker('asset-worker.js?v=20261229-pods4');
+    const worker=new Worker('asset-worker.js?v=20261230-logo2');
     const done=(error,media)=>{clearTimeout(timer);worker.terminate();error?reject(error):resolve(media);};
     const timer=setTimeout(()=>done(Error('The game download took too long. Check the connection and retry.')),180000);
     worker.onerror=event=>{event.preventDefault();done(Error(event.message||'The game download worker could not load.'));};
