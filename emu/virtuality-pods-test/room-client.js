@@ -1,5 +1,5 @@
 // The lobby owns admission; native guests own all gameplay and results.
-import {coloredRoom} from './pod-colors.js?v=20261231-fpu1';
+import {coloredRoom} from './pod-colors.js?v=20261231-chip1';
 export function relaySocketURL(path,base,page){
   const target=new URL(base||page),local=new URL(page);
   if(!['http:','https:'].includes(target.protocol)||target.username||target.password||

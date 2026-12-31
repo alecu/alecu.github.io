@@ -1,4 +1,4 @@
-import {stageError} from './errors.js?v=20261231-fpu1';
+import {stageError} from './errors.js?v=20261231-chip1';
 
 function fileReaderBytes(blob){
   return new Promise((resolve,reject)=>{

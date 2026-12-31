@@ -1,22 +1,22 @@
-import {AudioOutput} from './audio-output.js?v=20261231-fpu1';
-import {hostedAssets} from './asset-config.js?v=20261231-fpu1';
-import {hostedMedia} from './hosted-media.js?v=20261231-fpu1';
-import {describeError} from './errors.js?v=20261231-fpu1';
-import {Engine} from './engine.js?v=20261231-fpu1';
-import {Controls} from './controls.js?v=20261231-fpu1';
-import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261231-fpu1';
-import {readLocalFile} from './media-input.js?v=20261231-fpu1';
-import {RoomClient} from './room-client.js?v=20261231-fpu1';
-import {podColors,podSlot,soloColor} from './pod-colors.js?v=20261231-fpu1';
-import {ScreenAwake} from './screen-awake.js?v=20261231-fpu1';
+import {AudioOutput} from './audio-output.js?v=20261231-chip1';
+import {hostedAssets} from './asset-config.js?v=20261231-chip1';
+import {hostedMedia} from './hosted-media.js?v=20261231-chip1';
+import {describeError} from './errors.js?v=20261231-chip1';
+import {Engine} from './engine.js?v=20261231-chip1';
+import {Controls} from './controls.js?v=20261231-chip1';
+import {savedMedia,saveMedia,forgetMedia} from './store.js?v=20261231-chip1';
+import {readLocalFile} from './media-input.js?v=20261231-chip1';
+import {RoomClient} from './room-client.js?v=20261231-chip1';
+import {podColors,podSlot,soloColor} from './pod-colors.js?v=20261231-chip1';
+import {ScreenAwake} from './screen-awake.js?v=20261231-chip1';
 import {relayBase} from './relay-config.js';
-import {cameraTest} from './features.js?v=20261231-fpu1';
-import {installCameraPanel} from './camera-panel.js?v=20261231-fpu1';
-import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261231-fpu1';
-import {qrSVG} from './qr.js?v=20261231-fpu1';
-import {inviteURL,playMode} from './share.js?v=20261231-fpu1';
-import {PodScene} from './pod-scene.js?v=20261231-fpu1';
-import {speedLabel} from './speed-meter.js?v=20261231-fpu1';
+import {cameraTest} from './features.js?v=20261231-chip1';
+import {installCameraPanel} from './camera-panel.js?v=20261231-chip1';
+import {randomName,cleanName,nameKey,loadName,saveName} from './names.js?v=20261231-chip1';
+import {qrSVG} from './qr.js?v=20261231-chip1';
+import {inviteURL,playMode} from './share.js?v=20261231-chip1';
+import {PodScene} from './pod-scene.js?v=20261231-chip1';
+import {speedLabel} from './speed-meter.js?v=20261231-chip1';
 const $=id=>document.getElementById(id),canvas=$('game');
 let disk,rom,engine,audio,playing=false,loading=false,frameTimes=[],noticeTimer,fpsText='',speedText='';
 // Drawn frames per second, then the emulated Amiga's speed: below 100% the game's own clock runs slow.
@@ -26,8 +26,8 @@ const screenAwake=new ScreenAwake();
 const podScene=PodScene.create($('podScene'),{box:$('podSceneBox'),stage:$('stage'),game:canvas});
 document.body.classList.toggle('no-pod-scene',!podScene);
 const profileMode=new URLSearchParams(location.search).get('profile');
-const profiler=['1','core','lean','fpu'].includes(profileMode)
-  ? (await import('./phone-profile.js?v=20261231-fpu1')).installProfile(podScene,profileMode)
+const profiler=['1','core','lean','fpu','chip','chip-deep'].includes(profileMode)
+  ? (await import('./phone-profile.js?v=20261231-chip1')).installProfile(podScene,profileMode)
   : null;
 // Solo keeps the original Startup-Sequence's su1. This selection is local
 // to the camera and never reserves a place in the multiplayer room.

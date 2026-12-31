@@ -1,4 +1,4 @@
-import {coreLines} from './core-profile.js?v=20261231-fpu1';
+import {coreLines} from './core-profile.js?v=20261231-chip1';
 // Opt-in, local timings. Never include credentials, media, guest data or inputs.
 const warmup=10000,duration=15000;
 const fixed=n=>n.toFixed(1);
@@ -70,7 +70,12 @@ export class PhoneProfile {
       'Call interval '+fixed(active/calls)+' ms · target 20 ms',
       'Mean overrun '+fixed(excess)+' ms · timer slip '+fixed(slip)+' ms',
     ];
-    if(this.mode==='fpu'){
+    const chip=this.mode==='chip'||this.mode==='chip-deep';
+    if(chip){
+      const scans=(data.profile.scans-this.first.profile.scans)>>>0;
+      lines.push('Bitplane pipeline scans '+fixed(scans/calls)+'/call');
+    }
+    if(this.mode==='fpu'||chip){
       const ops=['FMOVE','FADD','FMUL','FSUB'].filter((_,i)=>data.profile.fpuMask&(1<<i));
       lines.push('FPU fast paths since boot · '+(ops.join(', ')||'none'));
     }
@@ -101,6 +106,8 @@ export class PhoneProfile {
 }
 
 function profileLabel(mode){
+  if(mode==='chip-deep')return 'Lean RAM + FPU + chipset 1 (deep)';
+  if(mode==='chip')return 'Lean RAM + FPU + chipset 1';
   if(mode==='fpu')return 'Lean RAM + FPU test 1';
   return mode==='lean'?'Lean RAM test 1':mode==='core'?'Amiga core profile':'Standard core';
 }
