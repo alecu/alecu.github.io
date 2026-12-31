@@ -207,10 +207,16 @@ export class RegistryCache {
         return { ...this.catalog, ...(provenance ? await memory.hashes() : {}) };
     }
 }
-export async function decodePalette(memory, provenance = true) {
+export async function decodePalette(memory, provenance = true, previous) {
     const raw = memory.read(0xfffa0000, 384 * 12), changesRaw = memory.read(0xfffa9000, 64);
+    // Even a single changing pen rewrites a whole upload block. Check both
+    // masks above and compare each RGB triple as raw words, including -0.
     const entries = Array.from({ length: 384 }, (_, i) => {
-        const words = [0, 1, 2].map((j) => hostU32(raw, i * 12 + j * 4));
+        const offset = i * 12, r = hostU32(raw, offset), g = hostU32(raw, offset + 4), b = hostU32(raw, offset + 8);
+        const old = previous?.entries[i], w = old?.component_words;
+        if (w && w[0] === r && w[1] === g && w[2] === b)
+            return old;
+        const words = [r, g, b];
         return {
             index: i,
             component_words: words,

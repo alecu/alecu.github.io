@@ -70,7 +70,9 @@ export class DeltaUploads {
     // Tokens change only when the exact validated 4 KiB block is replaced.
     // Install atomically with pages; old snapshots retain their own tokens.
     blockTokens = Array.from({ length: BLOCKS }, () => ({}));
-    apply(data) {
+    // Reuse is reserved for the serialized board. Its private pages never
+    // escape a request. Other consumers retain immutable page snapshots.
+    apply(data, reusePrivatePages = false) {
         check(data.length >= 4, "truncated delta header");
         const dv = view(data), count = dv.getUint32(0, true);
         check(count <= BLOCKS && data.length === 4 + count * (4 + BLOCK_BYTES), "invalid delta count/extent");
@@ -94,7 +96,12 @@ export class DeltaUploads {
         for (let i = 0; i < count; i++) {
             const byte = blocks[i] * BLOCK_BYTES, page = Math.floor(byte / PAGE_SIZE), start = byte % PAGE_SIZE;
             if (!changed.has(page)) {
-                pages[page] = pages[page].slice();
+                // Give changed pages a new identity for the diagnostic hash cache.
+                // The whole delta (including every mask) was validated above.
+                if (this.pages)
+                    pages[page] = reusePrivatePages
+                        ? pages[page].subarray()
+                        : pages[page].slice();
                 changed.add(page);
             }
             const offset = 4 + i * (4 + BLOCK_BYTES) + 4;

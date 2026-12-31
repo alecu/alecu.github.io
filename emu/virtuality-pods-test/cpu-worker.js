@@ -10,8 +10,8 @@ function cancelTick(){
 let tickBegin=null,lastTickBegin=null;const tickTiming={lastTickMs:0,maxTickMs:0,maxTickGapMs:0};
 let input={poses:[[0,0,0,0,0,0],[0,0,0,-180,0,0]],bits:0}, applied=0;
 const log=[];let tickTotal=0;const audioStats={frames:0,nonzero:0,peak:0};
-const version=new URL(self.location.href).searchParams.get('v')||'20261231-speed5';
-const errorsReady=import('./errors.js?v=20261231-speed5');
+const version=new URL(self.location.href).searchParams.get('v')||'20261231-frames6';
+const errorsReady=import('./errors.js?v=20261231-frames6');
 function message(type,data={}){self.postMessage({type,...data});}
 async function fail(error){if(failed)return;failed=true;cancelTick();wire?.close();const {describeError}=await errorsReady;const errorInfo=describeError(error,'Running the Amiga');errorInfo.details+='\n\nRuntime diagnostics\n'+JSON.stringify({frame,updates,tickTiming,currentTickMs:tickBegin===null?null:performance.now()-tickBegin,network:wire?.failureStats??wire?.stats()},null,2);message('error',{error:errorInfo.summary,errorInfo,log});}
 function trace(line){line=String(line);log.push(line);if(log.length>100)log.shift();if(/Virtuality browser|FAILED|Illegal instruction/.test(line))message('log',{line});}
@@ -118,9 +118,9 @@ self.onmessage=async({data})=>{
       if(typeof WebAssembly.Tag!=='function')throw Error('This player needs a newer browser. Update Chrome, Firefox or Safari, then reload.');
       const [{Tracker},{PulseLatch},{ActiveClock}]=await Promise.all([import('./serial.js?v='+version),import('./input-latch.js?v='+version),import('./active-clock.js?v='+version)]);tracker=new Tracker();latch=new PulseLatch();clock=new ActiveClock();latch.update(input.bits,updates,input.force);
       const mode=data.profileMode;
-      graphics=mode==='graphics';
-      const blocks=graphics||mode==='blocks';
-      const quick=mode==='speed';
+      graphics=mode==='graphics'||mode==='frames';
+      const blocks=mode==='graphics'||mode==='blocks';
+      const quick=mode==='speed'||mode==='frames';
       if(quick){
         const {PalWakeup}=await import('./pal-wakeup.js?v='+version);
         wakeup=new PalWakeup(tick);

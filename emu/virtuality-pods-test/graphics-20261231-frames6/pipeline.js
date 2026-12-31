@@ -75,15 +75,13 @@ export async function decodeScene(scene, catalog, palette, source, ordinal, memo
         };
     }
     const resources = new Map(catalog.resources.map((r) => [r.address_bits, r]));
-    const ordered = [...scene.objects].sort((a, b) => {
-        const ak = painterKey(a, scene), bk = painterKey(b, scene);
-        return ak[0] - bk[0] || ak[1] - bk[1];
-    });
-    for (const obj of ordered) {
+    const ordered = scene.objects.map(obj => ({ obj, key: painterKey(obj, scene) }));
+    ordered.sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1]);
+    for (const { obj, key } of ordered) {
         const selection = selectObject(obj, catalog, palette, source), record = {
             object_index: obj.index,
             raw_tag: obj.model_tag,
-            painter_key: painterKey(obj, scene),
+            painter_key: key,
             selection,
             primitive_dispositions: [],
         };

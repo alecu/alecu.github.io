@@ -20,12 +20,9 @@ export const negative = (v) => v < 0 || Object.is(v, -0);
 // Match CPython 3.13's compensated float sum, including its integer-zero start.
 // HLE numeric policy only; no TMS instruction or pipeline arithmetic claim.
 export function sum3(a, b, c) {
-    let sum = 0 + a, correction = 0;
-    for (const x of [b, c]) {
-        const t = sum + x;
-        correction += Math.abs(sum) >= Math.abs(x) ? sum - t + x : x - t + sum;
-        sum = t;
-    }
+    const first = 0 + a, second = first + b, sum = second + c;
+    const correction = (Math.abs(first) >= Math.abs(b) ? first - second + b : b - second + first) +
+        (Math.abs(second) >= Math.abs(c) ? second - sum + c : c - sum + second);
     return correction && Number.isFinite(correction) ? sum + correction : sum;
 }
 export const dot = (a, b) => sum3(a[0] * b[0], a[1] * b[1], a[2] * b[2]);
@@ -37,7 +34,9 @@ export function rotate(v, m) {
     ]);
 }
 export function cameraPoint(v, obj, scene) {
-    const w = rotate(v, obj.matrix_wire_order), delta = w.map((n, i) => n + obj.translation[i] - scene.view.translation[i]);
+    const delta = rotate(v, obj.matrix_wire_order);
+    for (let i = 0; i < 3; i++)
+        delta[i] = delta[i] + obj.translation[i] - scene.view.translation[i];
     const result = rotate(delta, scene.view.matrix_source_order);
     result[0] += scene.view.trailer;
     return finite(result);
@@ -60,20 +59,33 @@ export function clipDistances(p, projection, near) {
     return [y - near, x - l * y, r * y - x, z - b * y, t * y - z];
 }
 export function clipPolygon(points, projection, near) {
+    // Evaluate just the active plane. Reuse the polygon until the first
+    // rejected vertex or intersection, retaining the exact clipping order.
+    const bounds = projection.clip_bounds;
+    function distance(p, plane) {
+        switch (plane) {
+            case 0: return p[1] - near;
+            case 1: return p[0] - bounds[0] * p[1];
+            case 2: return bounds[1] * p[1] - p[0];
+            case 3: return p[2] - bounds[2] * p[1];
+            default: return bounds[3] * p[1] - p[2];
+        }
+    }
     let result = points;
-    for (let plane = 0; plane < 5; plane++) {
+    for (let plane = 0; plane < 5 && result.length; plane++) {
         const old = result;
-        result = [];
-        if (!old.length)
-            break;
-        let previous = old[old.length - 1], pd = clipDistances(previous, projection, near)[plane];
-        for (const current of old) {
-            const cd = clipDistances(current, projection, near)[plane];
-            if (cd >= 0 !== pd >= 0) {
-                const t = pd / (pd - cd);
-                result.push(previous.map((v, i) => v + t * (current[i] - v)));
+        let previous = old[old.length - 1], pd = distance(previous, plane);
+        for (let i = 0; i < old.length; i++) {
+            const current = old[i], cd = distance(current, plane);
+            if (!(cd >= 0 && pd >= 0)) {
+                if (result === old)
+                    result = old.slice(0, i);
+                if (cd >= 0 !== pd >= 0) {
+                    const t = pd / (pd - cd);
+                    result.push(previous.map((v, j) => v + t * (current[j] - v)));
+                }
             }
-            if (cd >= 0)
+            if (result !== old && cd >= 0)
                 result.push(current);
             previous = current;
             pd = cd;

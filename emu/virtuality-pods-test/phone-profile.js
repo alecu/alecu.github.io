@@ -1,5 +1,5 @@
-import {GraphicsProfile} from './graphics-profile.js?v=20261231-speed5';
-import {coreLines} from './core-profile.js?v=20261231-speed5';
+import {GraphicsProfile} from './graphics-profile.js?v=20261231-frames6';
+import {coreLines} from './core-profile.js?v=20261231-frames6';
 // Opt-in, local timings. Never include credentials, media, guest data or inputs.
 const warmup=10000,duration=15000;
 const fixed=n=>n.toFixed(1);
@@ -16,7 +16,7 @@ export class PhoneProfile {
     this.start=now();this.podFrames=0;this.done=false;this.resetWindow();
   }
   resetWindow(){
-    this.graphics=this.mode==='graphics'?new GraphicsProfile():null;
+    this.graphics=this.mode==='graphics'||this.mode==='frames'?new GraphicsProfile():null;
     this.warmupStart=null;this.first=null;this.gaps=[];this.board=[];this.draws=[];this.finish=[];this.lastDraw=null;
   }
   pod(now){
@@ -80,12 +80,13 @@ export class PhoneProfile {
       lines.push('68030 blocks · '+Math.round(chains/calls)+'/call · '+fixed(coverage)+'% of instructions',
         'Instructions per block '+fixed(chains?1+joined/chains:0)+' · '+Math.round(joined/calls)+' joined/call');
     }
-    if(this.mode==='speed'){
+    const quick=this.mode==='speed'||this.mode==='frames';
+    if(quick){
       const [registers,memory,hits]=data.profile.quick.map((v,i)=>((v-this.first.profile.quick[i])>>>0)/calls);
       lines.push('Direct FPU per call · '+Math.round(registers)+' register, '+Math.round(memory)+' memory',
         'Reused math results '+fixed(hits)+'/call');
     }
-    const dispatch=this.mode==='speed'||blocks||this.mode==='dispatch'||this.mode==='dispatch-deep';
+    const dispatch=quick||blocks||this.mode==='dispatch'||this.mode==='dispatch-deep';
     const moves=dispatch||this.mode==='moves'||this.mode==='moves-deep';
     if(dispatch){
       const [reads,writes,batches]=data.profile.dispatch.map((v,i)=>((v-this.first.profile.dispatch[i])>>>0)/calls);
@@ -134,6 +135,7 @@ export class PhoneProfile {
 }
 
 function profileLabel(mode){
+  if(mode==='frames')return 'Graphics stream 6';
   if(mode==='speed')return 'Phone throughput 5';
   if(mode==='graphics')return '68030 blocks 4 (graphics profile)';
   if(mode==='blocks')return '68030 blocks 4';

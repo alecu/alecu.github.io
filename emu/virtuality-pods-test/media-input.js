@@ -1,4 +1,4 @@
-import {stageError} from './errors.js?v=20261231-speed5';
+import {stageError} from './errors.js?v=20261231-frames6';
 
 function fileReaderBytes(blob){
   return new Promise((resolve,reject)=>{

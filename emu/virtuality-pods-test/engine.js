@@ -1,10 +1,11 @@
-import {workerError,stageError} from './errors.js?v=20261231-speed5';
-import {SpeedMeter} from './speed-meter.js?v=20261231-speed5';
-import {Renderer} from './renderer.js?v=20261231-speed5';
+import {workerError,stageError} from './errors.js?v=20261231-frames6';
+import {SpeedMeter} from './speed-meter.js?v=20261231-frames6';
+import {unpackCommands} from './frame-transfer.js?v=20261231-frames6';
+import {Renderer} from './renderer.js?v=20261231-frames6';
 import {NativeRound} from './native-round.js';
 import {RtcMesh} from './rtc-mesh.js';
 class Peer{
-  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261231-speed5');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
+  constructor(url,onEvent){this.worker=new Worker(url+'?v=20261231-frames6');this.pending=new Map();this.sequence=0;this.worker.onmessage=({data})=>{if(data.type==='reply'){const p=this.pending.get(data.request);if(p){this.pending.delete(data.request);clearTimeout(p.timer);if(data.error)p.reject(workerError(data));else p.resolve(data.result);}}else onEvent(data);};this.worker.onerror=e=>{e.preventDefault();const error=Error(e.message||'An emulator worker could not load.');if(this.pending.size){for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(error);}this.pending.clear();}else onEvent({type:'error',error:error.message});};}
   request(type,data={},transfer=[]){const request=++this.sequence;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pending.delete(request);reject(Error('The emulator took too long to respond. Check the connection and restart.'));},180000);this.pending.set(request,{resolve,reject,timer});this.worker.postMessage({type,request,...data},transfer);});}
   send(type,data={}){this.worker.postMessage({type,...data});}
   close(){this.worker.terminate();for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error('Emulator stopped'));}this.pending.clear();}
@@ -21,7 +22,8 @@ export class Engine{
       if(romHash!=='563f948af19c09daed1f06b8760221ff4b2789c1690cdcfbce2c941157af23d1')throw Error('This build needs the supported A3000 Kickstart 2.04 ROM.');
       this.setStage('Loading the graphics processor…');
       this.hle=new Peer('hle-worker.js',data=>this.event(data));
-      const graphics=await this.hle.request('init');this.canvas.dataset.graphicsBackend=graphics.backend;
+      this.stream=this.profile?.mode==='frames';
+      const graphics=await this.hle.request('init',{stream:this.stream});this.canvas.dataset.graphicsBackend=graphics.backend;
       if(!this.running)throw Error('Pod stopped while starting');
       this.setStage('Extracting your game disk on this device…');
       const zip=await this.hle.request('media',{hdf,network:network?{node:network.node,gameSeconds:network.gameSeconds}:null},[hdf]);
@@ -54,8 +56,9 @@ export class Engine{
         const begin=performance.now();
         if(this.capture&&this.jobs.length<64&&this.jobBytes+data.bytes.byteLength<=32*1024*1024){this.jobs.push(data.bytes.slice(0));this.jobBytes+=data.bytes.byteLength;}
         const job={bytes:data.bytes};
-        if(this.profile?.mode==='graphics')job.trace=data.trace;
+        if(this.profile?.mode==='graphics'||this.profile?.mode==='frames')job.trace=data.trace;
         const result=await this.hle.request('board',job,[data.bytes]);
+        if(this.stream&&result.operation===2)unpackCommands(result.native);
         const decoded=performance.now();
         if(result.operation===2){
           const counts=await this.renderer.draw(result.native,!!this.profile);
@@ -74,7 +77,7 @@ export class Engine{
           }
         }
         const ack={id:data.id,ready:result.ready};
-        if(this.profile?.mode==='graphics')ack.sent=performance.timeOrigin+performance.now();
+        if(this.profile?.mode==='graphics'||this.profile?.mode==='frames')ack.sent=performance.timeOrigin+performance.now();
         this.cpu.send('ack',ack);
       }else if(data.type==='error'){this.errorDetails=data;throw workerError(data);}
       else if(data.type==='speed'){this.speed=this.speedMeter.add(data);this.onspeed(this.speed);if(this.profile?.speed(data,this.audio?.stats.underruns)){
