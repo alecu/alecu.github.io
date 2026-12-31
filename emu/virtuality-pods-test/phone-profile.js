@@ -1,4 +1,4 @@
-import {coreLines} from './core-profile.js?v=20261229-pods6';
+import {coreLines} from './core-profile.js?v=20261230-lean1';
 // Opt-in, local timings. Never include credentials, media, guest data or inputs.
 const duration=15000;
 const fixed=n=>n.toFixed(1);
@@ -9,7 +9,8 @@ function p95(xs){
 }
 
 export class PhoneProfile {
-  constructor(network,now,progress,ready){
+  constructor(network,now,progress,ready,mode='1'){
+    this.mode=mode;
     this.network=network;this.now=now;this.progress=progress;this.ready=ready;
     this.start=now();this.podFrames=0;this.done=false;this.resetWindow();
   }
@@ -49,6 +50,7 @@ export class PhoneProfile {
     const fps=elapsed>0?this.board.length*1000/elapsed:0;
     const lines=[
       'Virtuality · '+(this.network?'Multiplayer':'Solo')+' · '+fixed(active/1000)+' s',
+      'Build · '+profileLabel(this.mode),
       'First game frame '+fixed((this.firstPicture-this.start)/1000)+' s after start',
       this.podFrames>1&&this.podEnd>this.podStart?'Pod intro '+fixed((this.podFrames-1)*1000/(this.podEnd-this.podStart))+' FPS':'Pod intro unavailable',
       'Game '+fixed(fps)+' FPS · Amiga '+Math.round(rate*100)+'%',
@@ -84,9 +86,13 @@ export class PhoneProfile {
   }
 }
 
-export function installProfile(scene,deep=false){
+function profileLabel(mode){
+  return mode==='lean'?'Lean RAM test 1':mode==='core'?'Amiga core profile':'Standard core';
+}
+
+export function installProfile(scene,mode){
   const note=document.createElement('p');
-  note.className='small';note.textContent=(deep?'Amiga core profile':'Performance test')+' · Play for 15 seconds after the intro, then tap View report. Timings stay on this device.';
+  note.className='small';note.textContent=profileLabel(mode)+' · Play for 15 seconds after the intro, then tap View report. Timings stay on this device.';
   document.getElementById('start').before(note);
   const badge=document.createElement('button');
   badge.id='profileBadge';badge.hidden=true;
@@ -115,10 +121,10 @@ export function installProfile(scene,deep=false){
         field.value=text;dialog.querySelector('p').textContent=hint;
         badge.disabled=false;badge.hidden=false;badge.textContent='View report';
         if(scene)scene.onDraw=null;
-      });
+      },mode);
       if(scene)scene.onDraw=now=>sample.pod(now);
       return {
-        deep,
+        mode,
         draw:(...args)=>sample.draw(...args),
         resetWindow:()=>sample.resetWindow(),
         speed(data,underruns){
