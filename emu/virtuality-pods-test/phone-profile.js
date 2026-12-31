@@ -1,5 +1,5 @@
-import {GraphicsProfile} from './graphics-profile.js?v=20261231-blocks1';
-import {coreLines} from './core-profile.js?v=20261231-blocks1';
+import {GraphicsProfile} from './graphics-profile.js?v=20261231-speed5';
+import {coreLines} from './core-profile.js?v=20261231-speed5';
 // Opt-in, local timings. Never include credentials, media, guest data or inputs.
 const warmup=10000,duration=15000;
 const fixed=n=>n.toFixed(1);
@@ -80,7 +80,12 @@ export class PhoneProfile {
       lines.push('68030 blocks · '+Math.round(chains/calls)+'/call · '+fixed(coverage)+'% of instructions',
         'Instructions per block '+fixed(chains?1+joined/chains:0)+' · '+Math.round(joined/calls)+' joined/call');
     }
-    const dispatch=blocks||this.mode==='dispatch'||this.mode==='dispatch-deep';
+    if(this.mode==='speed'){
+      const [registers,memory,hits]=data.profile.quick.map((v,i)=>((v-this.first.profile.quick[i])>>>0)/calls);
+      lines.push('Direct FPU per call · '+Math.round(registers)+' register, '+Math.round(memory)+' memory',
+        'Reused math results '+fixed(hits)+'/call');
+    }
+    const dispatch=this.mode==='speed'||blocks||this.mode==='dispatch'||this.mode==='dispatch-deep';
     const moves=dispatch||this.mode==='moves'||this.mode==='moves-deep';
     if(dispatch){
       const [reads,writes,batches]=data.profile.dispatch.map((v,i)=>((v-this.first.profile.dispatch[i])>>>0)/calls);
@@ -129,6 +134,7 @@ export class PhoneProfile {
 }
 
 function profileLabel(mode){
+  if(mode==='speed')return 'Phone throughput 5';
   if(mode==='graphics')return '68030 blocks 4 (graphics profile)';
   if(mode==='blocks')return '68030 blocks 4';
   if(mode==='dispatch-deep')return 'CPU + RAM 3 (light probe)';
