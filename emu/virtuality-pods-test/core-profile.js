@@ -6,25 +6,29 @@ const counts=['Instructions','Memory read hooks','Memory write hooks','FPU calls
   'FMUL','FADD + FSUB','FMOVE + stores'];
 const size=phases.length+counts.length;
 const scanParts=['Copper, fetch and sprites','Line recording','Device callbacks','CIA timers','Line setup'];
+const cpuPaths=['Direct instruction fetches','Steps before next event','Copper-only checks',
+  'Direct RAM double reads','Direct RAM double writes'];
 const destinations=['FP to FP','From data register','Immediate','Memory load','To data register','Memory store'];
 const formats=['Single','Double','Long integer','Other'];
 const detailedSize=size+scanParts.length+destinations.length+formats.length;
+const lightSize=detailedSize+1;
 
 export class CoreProbe {
   constructor(module,random=Math.random){
     if(!module._vt_probe_begin||!module._vt_probe_end)throw Error('This build lacks the core profiling module.');
     this.module=module;this.random=random;
     const length=module._vt_probe_size?.()??size;
-    if(length!==(module._vt_probe_size?detailedSize:size))throw Error('Unexpected profiler layout. Reload this page.');
+    this.group=module._vt_dispatch_stats?8:4;
+    if(length!==(this.group===8?lightSize:module._vt_probe_size?detailedSize:size))throw Error('Unexpected profiler layout. Reload this page.');
     this.totals={samples:0,sampledMs:0,bins:Array(length).fill(0)};
     this.index=0;
   }
   begin(){
     // Jitter the position within each group to avoid locking onto every
     // other PAL frame or a fixed part of the original frame-skip cycle.
-    if(this.index===0)this.pick=Math.floor(this.random()*4);
+    if(this.index===0)this.pick=Math.floor(this.random()*this.group);
     this.active=this.index===this.pick;
-    this.index=(this.index+1)%4;
+    this.index=(this.index+1)%this.group;
     if(this.active)this.module._vt_probe_begin();
   }
   end(ms){
@@ -41,7 +45,7 @@ export function coreLines(start,end,calls,coreMs){
   const n=end.samples-start.samples,elapsed=end.sampledMs-start.sampledMs;
   const delta=end.bins.map((v,i)=>v-start.bins[i]);
   const ms=delta.slice(0,phases.length);
-  const detail=delta.length===detailedSize,parts=delta.slice(size,size+scanParts.length);
+  const light=delta.length===lightSize,detail=delta.length===detailedSize,parts=delta.slice(size,size+scanParts.length);
   // Subphases replace time in VT_DISPLAY. Restore the inclusive top-line
   // number once, and show the remaining time separately in its breakdown.
   const remaining=ms[3];
@@ -59,7 +63,9 @@ export function coreLines(start,end,calls,coreMs){
       'Other scanline work '+fixed(remaining/n)]:[]),
     'Counts per sampled call',
     ...counts.map((label,i)=>label+' '+Math.round(delta[phases.length+i]/n)),
-    ...(detail?['FMOVE counts per sampled call',
+    ...(light?[...cpuPaths.map((label,i)=>label+' '+Math.round(parts[i]/n)),
+      'Phase clock reads '+Math.round(delta[detailedSize]/n)]:[]),
+    ...(detail||light?['FMOVE counts per sampled call',
       ...destinations.map((label,i)=>label+' '+Math.round(delta[size+scanParts.length+i]/n)),
       'Formats excluding FP to FP',
       ...formats.map((label,i)=>label+' '+Math.round(delta[size+scanParts.length+destinations.length+i]/n))]:[]),

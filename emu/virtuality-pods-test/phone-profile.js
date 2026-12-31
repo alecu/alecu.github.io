@@ -1,4 +1,4 @@
-import {coreLines} from './core-profile.js?v=20261231-moves1';
+import {coreLines} from './core-profile.js?v=20261231-cpu3';
 // Opt-in, local timings. Never include credentials, media, guest data or inputs.
 const warmup=10000,duration=15000;
 const fixed=n=>n.toFixed(1);
@@ -70,7 +70,13 @@ export class PhoneProfile {
       'Call interval '+fixed(active/calls)+' ms · target 20 ms',
       'Mean overrun '+fixed(excess)+' ms · timer slip '+fixed(slip)+' ms',
     ];
-    const moves=this.mode==='moves'||this.mode==='moves-deep';
+    const dispatch=this.mode==='dispatch'||this.mode==='dispatch-deep';
+    const moves=dispatch||this.mode==='moves'||this.mode==='moves-deep';
+    if(dispatch){
+      const [reads,writes,batches]=data.profile.dispatch.map((v,i)=>((v-this.first.profile.dispatch[i])>>>0)/calls);
+      lines.push('Direct RAM doubles per call · '+Math.round(reads)+' reads, '+Math.round(writes)+' writes',
+        'Idle floppy batches '+fixed(batches)+'/call');
+    }
     const chip=moves||this.mode==='chip'||this.mode==='chip-deep';
     if(moves){
       const paths=['FP registers','operand reads','stores'].filter((_,i)=>data.profile.moveMask&(1<<i));
@@ -111,6 +117,8 @@ export class PhoneProfile {
 }
 
 function profileLabel(mode){
+  if(mode==='dispatch-deep')return 'CPU + RAM 3 (light probe)';
+  if(mode==='dispatch')return 'CPU + RAM 3';
   if(mode==='moves-deep')return 'FPU moves + chipset 2 (deep)';
   if(mode==='moves')return 'FPU moves + chipset 2';
   if(mode==='chip-deep')return 'Lean RAM + FPU + chipset 1 (deep)';
