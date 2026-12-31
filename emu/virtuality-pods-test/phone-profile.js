@@ -1,6 +1,6 @@
-import {coreLines} from './core-profile.js?v=20261230-lean1';
+import {coreLines} from './core-profile.js?v=20261230-lean2';
 // Opt-in, local timings. Never include credentials, media, guest data or inputs.
-const duration=15000;
+const warmup=10000,duration=15000;
 const fixed=n=>n.toFixed(1);
 const mean=xs=>xs.reduce((a,b)=>a+b,0)/xs.length;
 function p95(xs){
@@ -15,10 +15,10 @@ export class PhoneProfile {
     this.start=now();this.podFrames=0;this.done=false;this.resetWindow();
   }
   resetWindow(){
-    this.first=null;this.gaps=[];this.board=[];this.draws=[];this.finish=[];this.lastDraw=null;
+    this.warmupStart=null;this.first=null;this.gaps=[];this.board=[];this.draws=[];this.finish=[];this.lastDraw=null;
   }
   pod(now){
-    if(this.done||this.first)return;
+    if(this.done||this.warmupStart!==null)return;
     this.podStart??=now;this.podEnd=now;this.podFrames++;
   }
   draw(boardMs,drawMs,finishMs){
@@ -33,10 +33,15 @@ export class PhoneProfile {
   speed(data,underruns){
     if(this.done||!data.profile||this.firstPicture===undefined)return;
     if(!this.first){
+      // Start on the first eligible foreground tick after the camera flight.
+      // Wait for a complete worker snapshot before taking any counter baselines.
+      this.warmupStart??=data.activeMs;
+      const remaining=warmup-(data.activeMs-this.warmupStart);
+      if(remaining>0){this.progress(Math.ceil(remaining/1000),true);return;}
       this.first=data;this.audioStart=underruns;this.windowStart=this.now();
     }
     const active=data.activeMs-this.first.activeMs;
-    if(active<duration){this.progress(Math.ceil((duration-active)/1000));return;}
+    if(active<duration){this.progress(Math.ceil((duration-active)/1000),false);return;}
     const calls=data.frame-this.first.frame;
     if(calls<=0)return;
     this.done=true;
@@ -51,6 +56,7 @@ export class PhoneProfile {
     const lines=[
       'Virtuality · '+(this.network?'Multiplayer':'Solo')+' · '+fixed(active/1000)+' s',
       'Build · '+profileLabel(this.mode),
+      'Warm-up excluded · '+fixed((this.first.activeMs-this.warmupStart)/1000)+' s',
       'First game frame '+fixed((this.firstPicture-this.start)/1000)+' s after start',
       this.podFrames>1&&this.podEnd>this.podStart?'Pod intro '+fixed((this.podFrames-1)*1000/(this.podEnd-this.podStart))+' FPS':'Pod intro unavailable',
       'Game '+fixed(fps)+' FPS · Amiga '+Math.round(rate*100)+'%',
@@ -92,7 +98,7 @@ function profileLabel(mode){
 
 export function installProfile(scene,mode){
   const note=document.createElement('p');
-  note.className='small';note.textContent=profileLabel(mode)+' · Play for 15 seconds after the intro, then tap View report. Timings stay on this device.';
+  note.className='small';note.textContent=profileLabel(mode)+' · After the intro, take 10 seconds to face the action. Play for 15 seconds, then tap View report. Timings stay on this device.';
   document.getElementById('start').before(note);
   const badge=document.createElement('button');
   badge.id='profileBadge';badge.hidden=true;
@@ -115,8 +121,8 @@ export function installProfile(scene,mode){
   return {
     start(network,inRound){
       badge.hidden=true;badge.disabled=true;copy.textContent='Copy report';
-      const sample=current=new PhoneProfile(network,()=>performance.now(),seconds=>{
-        badge.hidden=false;badge.textContent='Profiling · '+seconds+'s';
+      const sample=current=new PhoneProfile(network,()=>performance.now(),(seconds,preparing)=>{
+        badge.hidden=false;badge.textContent=(preparing?'Get ready':'Profiling')+' · '+seconds+'s';
       },(text,hint)=>{
         field.value=text;dialog.querySelector('p').textContent=hint;
         badge.disabled=false;badge.hidden=false;badge.textContent='View report';
