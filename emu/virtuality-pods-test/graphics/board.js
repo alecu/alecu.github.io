@@ -7,7 +7,13 @@ export class Board {
     registry = new RegistryCache();
     source = null;
     ordinal = 0;
-    async process(request, compact = true) {
+    async process(request, compact = true, phases) {
+        let start = phases ? performance.now() : 0;
+        function mark() {
+            const now = performance.now();
+            phases.push(now - start);
+            start = now;
+        }
         check(request.length >= 24 &&
             new TextDecoder().decode(request.subarray(0, 8)) === "VTHLE002", "invalid browser board request");
         const dv = view(request), operation = dv.getUint32(8, true), board = dv.getUint32(12, true), go = dv.getUint32(16, true), extent = dv.getUint32(20, true);
@@ -29,7 +35,20 @@ export class Board {
         check(go === (ordinal % 2 ? 65535 : 0), "GO does not alternate FB/FD buffers");
         const address = ordinal % 2 ? 0xfffb0000 : 0xfffd0000, count = hostU32(memory.read(address, 0xa8), 0xa4), bytes = 0xa8 + 56 * count;
         check(bytes <= 0x4000, "submitted scene exceeds actual buffer");
-        const scene = await decodeBuffer(memory.read(address, bytes)), catalog = await this.registry.get(memory, !compact), palette = await decodePalette(memory, !compact), native = await decodeScene(scene, catalog, palette, this.source, ordinal, memory);
+        if (phases)
+            mark();
+        const scene = await decodeBuffer(memory.read(address, bytes));
+        if (phases)
+            mark();
+        const catalog = await this.registry.get(memory, !compact);
+        if (phases)
+            mark();
+        const palette = await decodePalette(memory, !compact);
+        if (phases)
+            mark();
+        const native = await decodeScene(scene, catalog, palette, this.source, ordinal, memory);
+        if (phases)
+            mark();
         if (compact)
             delete native.objects;
         this.ordinal = ordinal;

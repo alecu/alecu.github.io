@@ -1,10 +1,13 @@
 // TypeScript graphics/media runtime. No Python interpreter or external CDN.
-const errorsReady=import('./errors.js?v=20261231-cpu3');
+const errorsReady=import('./errors.js?v=20261231-blocks1');
 let board,modules;
-const version=new URL(self.location.href).searchParams.get('v')||'20261231-cpu3';
+const version=new URL(self.location.href).searchParams.get('v')||'20261231-blocks1';
 // Native WebCrypto hashes yield; process requests in their original order.
 let queue=Promise.resolve();
-self.onmessage=({data})=>{queue=queue.then(()=>handle(data));};
+self.onmessage=({data})=>{
+  if(data.trace)data.trace.received=performance.timeOrigin+performance.now();
+  queue=queue.then(()=>handle(data));
+};
 async function handle(data){
   let stage='Starting the graphics processor';
   try{
@@ -30,7 +33,16 @@ async function handle(data){
       self.postMessage({type:'reply',request:data.request,result},[result]);return;
     }else if(data.type==='board'){
       stage='Processing a graphics frame';
-      result=await board.process(new Uint8Array(data.bytes));
+      const trace=data.trace;
+      if(trace){
+        trace.phases=[];
+        trace.start=performance.timeOrigin+performance.now();
+      }
+      result=await board.process(new Uint8Array(data.bytes),true,trace?.phases);
+      if(trace){
+        result.trace=trace;
+        trace.end=performance.timeOrigin+performance.now();
+      }
     }else throw Error('Unknown graphics request');
     self.postMessage({type:'reply',request:data.request,result});
   }catch(error){

@@ -1,4 +1,5 @@
-import {coreLines} from './core-profile.js?v=20261231-cpu3';
+import {GraphicsProfile} from './graphics-profile.js?v=20261231-blocks1';
+import {coreLines} from './core-profile.js?v=20261231-blocks1';
 // Opt-in, local timings. Never include credentials, media, guest data or inputs.
 const warmup=10000,duration=15000;
 const fixed=n=>n.toFixed(1);
@@ -15,18 +16,20 @@ export class PhoneProfile {
     this.start=now();this.podFrames=0;this.done=false;this.resetWindow();
   }
   resetWindow(){
+    this.graphics=this.mode==='graphics'?new GraphicsProfile():null;
     this.warmupStart=null;this.first=null;this.gaps=[];this.board=[];this.draws=[];this.finish=[];this.lastDraw=null;
   }
   pod(now){
     if(this.done||this.warmupStart!==null)return;
     this.podStart??=now;this.podEnd=now;this.podFrames++;
   }
-  draw(boardMs,drawMs,finishMs){
+  draw(boardMs,drawMs,finishMs,trace,begin,decoded){
     if(this.done)return;
     const now=this.now();
     this.firstPicture??=now;
     if(!this.first)return;
     if(this.lastDraw!==null)this.gaps.push(now-this.lastDraw);
+    this.graphics?.draw(trace,begin,decoded,performance.timeOrigin+now);
     this.lastDraw=now;
     this.board.push(boardMs);this.draws.push(drawMs);this.finish.push(finishMs);
   }
@@ -70,7 +73,14 @@ export class PhoneProfile {
       'Call interval '+fixed(active/calls)+' ms · target 20 ms',
       'Mean overrun '+fixed(excess)+' ms · timer slip '+fixed(slip)+' ms',
     ];
-    const dispatch=this.mode==='dispatch'||this.mode==='dispatch-deep';
+    const blocks=this.mode==='blocks'||this.mode==='graphics';
+    if(blocks){
+      const [instructions,chains,joined]=data.profile.blocks.map((v,i)=>(v-this.first.profile.blocks[i])>>>0);
+      const coverage=instructions?100*(chains+joined)/instructions:0;
+      lines.push('68030 blocks · '+Math.round(chains/calls)+'/call · '+fixed(coverage)+'% of instructions',
+        'Instructions per block '+fixed(chains?1+joined/chains:0)+' · '+Math.round(joined/calls)+' joined/call');
+    }
+    const dispatch=blocks||this.mode==='dispatch'||this.mode==='dispatch-deep';
     const moves=dispatch||this.mode==='moves'||this.mode==='moves-deep';
     if(dispatch){
       const [reads,writes,batches]=data.profile.dispatch.map((v,i)=>((v-this.first.profile.dispatch[i])>>>0)/calls);
@@ -97,6 +107,7 @@ export class PhoneProfile {
       for(const [name,values] of [['Graphics worker round trip',this.board],['Draw incl. sync',this.draws],['Of which WebGL sync',this.finish]])
         lines.push(name+' '+fixed(mean(values))+' / '+fixed(p95(values)));
     }
+    if(this.graphics)lines.push(...this.graphics.lines(this.gaps.length,xs=>fixed(mean(xs))+' / '+fixed(p95(xs))));
     if(Number.isFinite(underruns)&&Number.isFinite(this.audioStart))lines.push('Audio underruns '+(underruns-this.audioStart));
     // Indicators only. CPU and graphics overlap. Sync includes driver and queue waits.
     const hints=[];
@@ -108,6 +119,7 @@ export class PhoneProfile {
       else hints.push('The Amiga runs slowly. Check delays between CPU calls as well as CPU work.');
     }
     if(!this.board.length)hints.push('No completed game frames during the sample.');
+    else if(this.graphics)hints.push('Compare CPU turnaround, graphics work and drawing in the frame gap breakdown.');
     else if(mean(this.board)+mean(this.draws)>=40)hints.push(mean(this.board)>mean(this.draws)
       ?'Graphics processing and messaging take most of the frame work.'
       :'Drawing and waiting for WebGL take most of the frame work.');
@@ -117,6 +129,8 @@ export class PhoneProfile {
 }
 
 function profileLabel(mode){
+  if(mode==='graphics')return '68030 blocks 4 (graphics profile)';
+  if(mode==='blocks')return '68030 blocks 4';
   if(mode==='dispatch-deep')return 'CPU + RAM 3 (light probe)';
   if(mode==='dispatch')return 'CPU + RAM 3';
   if(mode==='moves-deep')return 'FPU moves + chipset 2 (deep)';
