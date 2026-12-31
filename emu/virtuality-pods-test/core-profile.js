@@ -5,12 +5,18 @@ const phases=['Other core work','68030 loop incl. FPU + memory','Pacing loop',
 const counts=['Instructions','Memory read hooks','Memory write hooks','FPU calls','Wait iterations',
   'FMUL','FADD + FSUB','FMOVE + stores'];
 const size=phases.length+counts.length;
+const scanParts=['Copper, fetch and sprites','Line recording','Device callbacks','CIA timers','Line setup'];
+const destinations=['FP to FP','From data register','Immediate','Memory load','To data register','Memory store'];
+const formats=['Single','Double','Long integer','Other'];
+const detailedSize=size+scanParts.length+destinations.length+formats.length;
 
 export class CoreProbe {
   constructor(module,random=Math.random){
     if(!module._vt_probe_begin||!module._vt_probe_end)throw Error('This build lacks the core profiling module.');
     this.module=module;this.random=random;
-    this.totals={samples:0,sampledMs:0,bins:Array(size).fill(0)};
+    const length=module._vt_probe_size?.()??size;
+    if(length!==(module._vt_probe_size?detailedSize:size))throw Error('Unexpected profiler layout. Reload this page.');
+    this.totals={samples:0,sampledMs:0,bins:Array(length).fill(0)};
     this.index=0;
   }
   begin(){
@@ -24,9 +30,9 @@ export class CoreProbe {
   end(ms){
     if(!this.active)return;
     const ptr=this.module._vt_probe_end();
-    const bins=new Float64Array(this.module.HEAPU8.buffer,ptr,size);
+    const bins=new Float64Array(this.module.HEAPU8.buffer,ptr,this.totals.bins.length);
     this.totals.samples++;this.totals.sampledMs+=ms;
-    for(let i=0;i<size;i++)this.totals.bins[i]+=bins[i];
+    for(let i=0;i<bins.length;i++)this.totals.bins[i]+=bins[i];
   }
 }
 
@@ -34,7 +40,13 @@ export function coreLines(start,end,calls,coreMs){
   if(!start||!end)return [];
   const n=end.samples-start.samples,elapsed=end.sampledMs-start.sampledMs;
   const delta=end.bins.map((v,i)=>v-start.bins[i]);
-  const ms=delta.slice(0,phases.length),total=ms.reduce((a,b)=>a+b,0);
+  const ms=delta.slice(0,phases.length);
+  const detail=delta.length===detailedSize,parts=delta.slice(size,size+scanParts.length);
+  // Subphases replace time in VT_DISPLAY. Restore the inclusive top-line
+  // number once, and show the remaining time separately in its breakdown.
+  const remaining=ms[3];
+  if(detail)ms[3]+=parts.reduce((a,b)=>a+b,0);
+  const total=ms.reduce((a,b)=>a+b,0);
   if(n<1||n>=calls||!(total>0))return ['Core sampling incomplete'];
   const fixed=x=>x.toFixed(2);
   return [
@@ -42,7 +54,14 @@ export function coreLines(start,end,calls,coreMs){
     'Sampled '+fixed(elapsed/n)+' ms · others '+fixed((coreMs-elapsed)/(calls-n))+' ms',
     'Mean ms per sampled call',
     ...ms.map((time,i)=>phases[i]+' '+fixed(time/n)+' ('+Math.round(100*time/total)+'%)'),
+    ...(detail?['Scanline breakdown · ms per sampled call',
+      ...scanParts.map((label,i)=>label+' '+fixed(parts[i]/n)),
+      'Other scanline work '+fixed(remaining/n)]:[]),
     'Counts per sampled call',
     ...counts.map((label,i)=>label+' '+Math.round(delta[phases.length+i]/n)),
+    ...(detail?['FMOVE counts per sampled call',
+      ...destinations.map((label,i)=>label+' '+Math.round(delta[size+scanParts.length+i]/n)),
+      'Formats excluding FP to FP',
+      ...formats.map((label,i)=>label+' '+Math.round(delta[size+scanParts.length+destinations.length+i]/n))]:[]),
   ];
 }

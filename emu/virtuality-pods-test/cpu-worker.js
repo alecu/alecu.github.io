@@ -5,8 +5,8 @@ let profile=null,wakeAt=null,probe=null;
 let tickBegin=null,lastTickBegin=null;const tickTiming={lastTickMs:0,maxTickMs:0,maxTickGapMs:0};
 let input={poses:[[0,0,0,0,0,0],[0,0,0,-180,0,0]],bits:0}, applied=0;
 const log=[];let tickTotal=0;const audioStats={frames:0,nonzero:0,peak:0};
-const version=new URL(self.location.href).searchParams.get('v')||'20261231-chip1';
-const errorsReady=import('./errors.js?v=20261231-chip1');
+const version=new URL(self.location.href).searchParams.get('v')||'20261231-moves1';
+const errorsReady=import('./errors.js?v=20261231-moves1');
 function message(type,data={}){self.postMessage({type,...data});}
 async function fail(error){if(failed)return;failed=true;clearTimeout(timer);wire?.close();const {describeError}=await errorsReady;const errorInfo=describeError(error,'Running the Amiga');errorInfo.details+='\n\nRuntime diagnostics\n'+JSON.stringify({frame,updates,tickTiming,currentTickMs:tickBegin===null?null:performance.now()-tickBegin,network:wire?.failureStats??wire?.stats()},null,2);message('error',{error:errorInfo.summary,errorInfo,log});}
 function trace(line){line=String(line);log.push(line);if(log.length>100)log.shift();if(/Virtuality browser|FAILED|Illegal instruction/.test(line))message('log',{line});}
@@ -41,6 +41,7 @@ function tick(){
     // Display only: core calls completed by this active time (speed-meter.js).
     if(clock.elapsed-lastSpeedMs>=1000){
       lastSpeedMs=clock.elapsed;
+      if(profile&&M._vt_move_mask)profile.moveMask=M._vt_move_mask();
       if(profile&&M._vt_chip_lines)profile.scans=M._vt_chip_lines();
       if(profile&&M._vt_fpu_mask)profile.fpuMask=M._vt_fpu_mask();
       self.postMessage({type:'speed',frame,activeMs:clock.elapsed,updates,profile});
@@ -93,14 +94,18 @@ self.onmessage=async({data})=>{
     if(data.type==='init'){
       if(typeof WebAssembly.Tag!=='function')throw Error('This player needs a newer browser. Update Chrome, Firefox or Safari, then reload.');
       const [{Tracker},{PulseLatch},{ActiveClock}]=await Promise.all([import('./serial.js?v='+version),import('./input-latch.js?v='+version),import('./active-clock.js?v='+version)]);tracker=new Tracker();latch=new PulseLatch();clock=new ActiveClock();latch.update(input.bits,updates,input.force);
-      const mode=data.profileMode,chip=mode==='chip'||mode==='chip-deep';
-      const fpu=chip||mode==='fpu',lean=mode==='lean',deep=mode==='core'||mode==='chip-deep';
-      const folder=chip?(deep?'core-chip-profile/':'core-chip/'):
+      const mode=data.profileMode,moves=mode==='moves'||mode==='moves-deep';
+      const chip=moves||mode==='chip'||mode==='chip-deep';
+      const fpu=chip||mode==='fpu',lean=mode==='lean';
+      const deep=mode==='core'||mode==='chip-deep'||mode==='moves-deep';
+      const folder=chip?'core-'+(moves?'moves':'chip')+(deep?'-profile/':'/'):
         fpu?'core-fpu/':lean?'core-lean/':deep?'core-profile/':'core/';
       importScripts(folder+'puae.js?v='+version);
       M=await createPuaeModule({locateFile:name=>new URL(folder+name+'?v='+version,self.location.href).href,print:(...parts)=>trace(parts.join(' ')),printErr:(...parts)=>trace(parts.join(' '))});
       if(fpu!==(typeof M._vt_fpu_mask==='function'))throw Error('Unexpected FPU build. Reload this page.');
       if((lean||fpu)&&M._vt_lean_ram?.()!==1)throw Error('The RAM test core did not load. Reload this page.');
+      if(moves!==(typeof M._vt_move_mask==='function')||(moves&&deep)!==(typeof M._vt_probe_size==='function'))
+        throw Error('Unexpected operand test build. Reload this page.');
       if(chip!==(typeof M._vt_chip_lines==='function')||deep!==(typeof M._vt_probe_begin==='function'))
         throw Error('Unexpected chipset or profiler build. Reload this page.');
       if(deep){

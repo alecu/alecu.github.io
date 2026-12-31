@@ -1,4 +1,4 @@
-import {coreLines} from './core-profile.js?v=20261231-chip1';
+import {coreLines} from './core-profile.js?v=20261231-moves1';
 // Opt-in, local timings. Never include credentials, media, guest data or inputs.
 const warmup=10000,duration=15000;
 const fixed=n=>n.toFixed(1);
@@ -70,7 +70,12 @@ export class PhoneProfile {
       'Call interval '+fixed(active/calls)+' ms · target 20 ms',
       'Mean overrun '+fixed(excess)+' ms · timer slip '+fixed(slip)+' ms',
     ];
-    const chip=this.mode==='chip'||this.mode==='chip-deep';
+    const moves=this.mode==='moves'||this.mode==='moves-deep';
+    const chip=moves||this.mode==='chip'||this.mode==='chip-deep';
+    if(moves){
+      const paths=['FP registers','operand reads','stores'].filter((_,i)=>data.profile.moveMask&(1<<i));
+      lines.push('Direct dispatch since boot · '+(paths.join(', ')||'none'));
+    }
     if(chip){
       const scans=(data.profile.scans-this.first.profile.scans)>>>0;
       lines.push('Bitplane pipeline scans '+fixed(scans/calls)+'/call');
@@ -106,6 +111,8 @@ export class PhoneProfile {
 }
 
 function profileLabel(mode){
+  if(mode==='moves-deep')return 'FPU moves + chipset 2 (deep)';
+  if(mode==='moves')return 'FPU moves + chipset 2';
   if(mode==='chip-deep')return 'Lean RAM + FPU + chipset 1 (deep)';
   if(mode==='chip')return 'Lean RAM + FPU + chipset 1';
   if(mode==='fpu')return 'Lean RAM + FPU test 1';
