@@ -1,4 +1,4 @@
-import {CameraAim} from './camera-aim.js?v=20261230-lean2';
+import {CameraAim} from './camera-aim.js?v=20261230-lean3';
 // Camera switch and preview over the game. Tapping the preview shows the turn
 // scale and measurements; the test build shows them, and the switch, at once.
 export function installCameraPanel({stage,controls,inform,game,test=false}){

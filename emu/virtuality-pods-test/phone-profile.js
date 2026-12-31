@@ -1,4 +1,4 @@
-import {coreLines} from './core-profile.js?v=20261230-lean2';
+import {coreLines} from './core-profile.js?v=20261230-lean3';
 // Opt-in, local timings. Never include credentials, media, guest data or inputs.
 const warmup=10000,duration=15000;
 const fixed=n=>n.toFixed(1);
@@ -35,8 +35,12 @@ export class PhoneProfile {
     if(!this.first){
       // Start on the first eligible foreground tick after the camera flight.
       // Wait for a complete worker snapshot before taking any counter baselines.
-      this.warmupStart??=data.activeMs;
-      const remaining=warmup-(data.activeMs-this.warmupStart);
+      // Queued worker messages can arrive close together on a busy phone.
+      // Give the player the full countdown on the visible page as well.
+      if(this.warmupStart===null){
+        this.warmupStart=data.activeMs;this.warmupShown=this.now();
+      }
+      const remaining=warmup-Math.min(data.activeMs-this.warmupStart,this.now()-this.warmupShown);
       if(remaining>0){this.progress(Math.ceil(remaining/1000),true);return;}
       this.first=data;this.audioStart=underruns;this.windowStart=this.now();
     }
