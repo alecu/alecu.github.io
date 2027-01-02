@@ -1,0 +1,157 @@
+:root {
+  color-scheme: dark;
+  --bg: #0d0f12;
+  --panel: #171b21;
+  --key: #252b34;
+  --key-down: #3b4656;
+  --edge: #323a45;
+  --text: #dde3ea;
+  --muted: #8d97a3;
+  --accent: #e0b24a;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+a { color: var(--accent); }
+
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  height: 100vh;
+  height: 100svh;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+           max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+h1 { font-size: 17px; margin: 0; font-weight: 650; }
+.sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+#stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+}
+
+#screen {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #000;
+  box-shadow: 0 0 0 1px var(--edge);
+}
+
+#status {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgb(13 15 18 / 0.85);
+  color: var(--text);
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#status[hidden] { display: none; }
+
+#controls {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.row { display: flex; gap: 8px; }
+.row > button { flex: 1 1 0; }
+.kids .label {
+  align-self: center;
+  width: 44px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+button {
+  min-height: 50px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--key);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+button.down { background: var(--key-down); border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#restart { min-height: 36px; font-size: 13px; font-weight: 500; flex: none; }
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 4px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  color: var(--muted);
+  font: 600 12px/1.5 ui-monospace, Menlo, monospace;
+  text-align: center;
+}
+
+footer {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px max(16px, env(safe-area-inset-left)) 48px;
+  color: #c3cad3;
+}
+footer h2 { font-size: 15px; margin: 22px 0 6px; color: var(--text); }
+footer p, footer li { font-size: 14px; }
+footer ul { padding-left: 20px; }
+footer table { border-collapse: collapse; font-size: 14px; }
+footer th { text-align: left; padding: 3px 16px 3px 0; white-space: nowrap; color: var(--text); }
+footer td { padding: 3px 0; }
+
+.noscript { text-align: center; color: var(--accent); }
+
+/* Phones held sideways: screen on the left, keys on the right. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+  header { grid-column: 1 / -1; }
+  .sub { display: none; }
+  h1 { font-size: 15px; }
+  #controls { align-self: center; }
+  button { min-height: 44px; }
+  .row { gap: 6px; }
+  #controls kbd { display: none; }
+}

@@ -1,0 +1,8 @@
+These files are unmodified copies of the core of ZX-M8XXX, a ZX Spectrum emulator
+by Bedazzle, released under the GNU General Public License version 3 (see LICENSE).
+
+Version: 26.11.09
+Commit:  d2d6cc7185838f97128903de2e33898c28abae7e
+Source:  https://github.com/Bedazzle/ZX-M8XXX
+
+Only core/spectrum.js and the files it imports are included.

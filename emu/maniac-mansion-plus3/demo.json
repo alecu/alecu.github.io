@@ -1,0 +1,22 @@
+{
+  "disk": "renderer.dsk",
+  "roms": [
+    "roms/plus3-0.rom",
+    "roms/plus3-1.rom",
+    "roms/plus3-2.rom",
+    "roms/plus3-3.rom"
+  ],
+  "symbols": {
+    "room": 26880,
+    "actorCount": 26883,
+    "follow": 26884,
+    "shown": 26885
+  },
+  "build": {
+    "diskSha256": "6a4daa68c3a14866aa9599050c001fbd7a2655ecb898c698a03191ad100d1d85",
+    "emulator": {
+      "version": "26.11.09",
+      "commit": "d2d6cc7185838f97128903de2e33898c28abae7e"
+    }
+  }
+}

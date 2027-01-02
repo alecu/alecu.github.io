@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0d0f12">
+  <meta name="description" content="A Spectrum +3 renderer for Maniac Mansion's rooms, running in an emulator in your browser.">
+  <link rel="stylesheet" href="style.css">
+  <title>Maniac Mansion · Spectrum +3 renderer demo</title>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Maniac Mansion rooms on the Spectrum +3</h1>
+        <p class="sub">Renderer tech demo · NIRVANA+ colour · emulated +3</p>
+      </div>
+      <button id="restart" type="button">Restart</button>
+    </header>
+
+    <main id="stage">
+      <canvas id="screen" width="288" height="224" aria-label="Emulated Spectrum +3 screen"></canvas>
+      <p id="status" role="status">Loading…</p>
+    </main>
+
+    <section id="controls" aria-label="Demo keys">
+      <div class="row">
+        <button type="button" data-key="z"><kbd>Z</kbd> ◀ Room</button>
+        <button type="button" data-key="x">Room ▶ <kbd>X</kbd></button>
+      </div>
+      <div class="row">
+        <button type="button" data-key="o"><kbd>O</kbd> ◀ Scroll</button>
+        <button type="button" data-key="f"><kbd>F</kbd> Follow</button>
+        <button type="button" data-key="p">Scroll ▶ <kbd>P</kbd></button>
+      </div>
+      <div class="row kids">
+        <span class="label">Kids</span>
+        <button type="button" data-key="1">1</button>
+        <button type="button" data-key="2">2</button>
+        <button type="button" data-key="3">3</button>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <h2>What this is</h2>
+    <p>A standalone renderer for the ZX Spectrum +3 that draws any of Maniac Mansion's 52 rooms,
+      scrolls the view one cell at a time and walks up to three kids with their walking animations.
+      The kids are drawn in 8×2 colour cells with NIRVANA+. It is a renderer test, not the game:
+      there are no scripts, objects or sound, and the kids follow looping routes.</p>
+    <p>The top line of the screen shows the room, the camera column, the number of kids and whether
+      the camera follows the first kid. Changing room loads it from the emulated disk, which takes a
+      few seconds, as it would on a real +3.</p>
+
+    <h2>Keys</h2>
+    <table>
+      <tr><th>Z / X</th><td>Previous / next room</td></tr>
+      <tr><th>O / P</th><td>Scroll the view left / right while held; stops following</td></tr>
+      <tr><th>F</th><td>Follow the first kid, or stop following</td></tr>
+      <tr><th>1 / 2 / 3</th><td>Show one, two or three kids</td></tr>
+    </table>
+
+    <h2>Credits</h2>
+    <ul>
+      <li>Maniac Mansion is © Lucasfilm. The room pictures come from Outsoftware's Italian Spectrum
+        conversion; the kids' costumes come from the Commodore 64 release.</li>
+      <li>Colour engine: <a href="https://worldofspectrum.net/item/0030002/">NIRVANA+</a>
+        by Einar Saukas, adapted to run on both +3 screens.</li>
+      <li>Emulator: <a href="https://github.com/Bedazzle/ZX-M8XXX">ZX-M8XXX</a> by Bedazzle,
+        GPL-3.0. The files under <a href="zx-m8xxx/SOURCE.txt">zx-m8xxx/</a> are unmodified copies
+        of its core.</li>
+      <li>+3 ROMs © Amstrad. Amstrad have kindly given their permission for the redistribution of
+        their copyrighted material but retain that copyright.</li>
+    </ul>
+  </footer>
+
+  <noscript><p class="noscript">This demo needs JavaScript.</p></noscript>
+  <script type="module" src="player.js"></script>
+</body>
+</html>
